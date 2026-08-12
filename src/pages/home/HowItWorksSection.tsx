@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useRef, useLayoutEffect } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { UserPlus, MonitorPlay, ClipboardCheck, Award } from 'lucide-react'
@@ -31,7 +31,7 @@ const STEPS = [
 export default function HowItWorksSection() {
   const rootRef = useRef<HTMLElement>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const ctx = gsap.context(() => {
       const mm = gsap.matchMedia()
 
@@ -40,7 +40,7 @@ export default function HowItWorksSection() {
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: rootRef.current,
-            start: 'top top',
+            start: 'top top+=72', // épingle sous la navbar fixed (72px) — évite le titre rogné
             end: '+=150%',
             pin: true,
             scrub: 0.6,

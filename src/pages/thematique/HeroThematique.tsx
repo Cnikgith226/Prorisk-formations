@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useRef, useLayoutEffect } from 'react'
 import { Link } from 'react-router'
 import gsap from 'gsap'
 import { SplitText } from 'gsap/SplitText'
@@ -18,7 +18,7 @@ export default function HeroThematique({ theme }: { theme: Thematique }) {
   const titleRef = useRef<HTMLHeadingElement>(null)
   const imgWrapRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const ctx = gsap.context(() => {
       // Fil d'Ariane + icône
       gsap.fromTo(

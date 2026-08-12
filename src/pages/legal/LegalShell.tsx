@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useLayoutEffect } from 'react'
 import { Link } from 'react-router'
 import { motion, useScroll, useSpring } from 'framer-motion'
 import gsap from 'gsap'
@@ -49,7 +49,7 @@ function LegalHeader({ crumb, title, updatedAt, readingTime }: Omit<LegalShellPr
   const rootRef = useRef<HTMLElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const ctx = gsap.context(() => {
       const split = new SplitText(titleRef.current, { type: 'words', mask: 'words' })
       gsap.set(split.words, { yPercent: 110 })

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useLayoutEffect } from 'react'
 import { Link } from 'react-router'
 import gsap from 'gsap'
 import { SplitText } from 'gsap/SplitText'
@@ -89,10 +89,15 @@ export default function HeroSection({ topOffset }: { topOffset: number }) {
 
   useDotsCanvas(canvasRef)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const ctx = gsap.context(() => {
       // H1 : split par caractères, y 110% → 0
-      const split = new SplitText(titleRef.current, { type: 'chars', mask: 'chars' })
+      // Split par mots + caractères : les mots restent indivisibles (aucune césure
+      // au milieu d'un mot), seuls les caractères sont animés à l'intérieur.
+      const split = new SplitText(titleRef.current, { type: 'words,chars', mask: 'words' })
+      split.words.forEach((w) => {
+        ;(w as HTMLElement).style.whiteSpace = 'nowrap'
+      })
       gsap.set(split.chars, { yPercent: 110 })
       const tl = gsap.timeline({ delay: 0.3 })
       tl.to(split.chars, {

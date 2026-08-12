@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useRef, useLayoutEffect } from 'react'
 import { Link } from 'react-router'
 import gsap from 'gsap'
 import { SplitText } from 'gsap/SplitText'
@@ -26,7 +26,7 @@ export default function PageHero({ crumb, title, subtitle, minH = 'min-h-[45dvh]
   const rootRef = useRef<HTMLElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const ctx = gsap.context(() => {
       const split = new SplitText(titleRef.current, { type: 'words', mask: 'words' })
       gsap.set(split.words, { yPercent: 110 })

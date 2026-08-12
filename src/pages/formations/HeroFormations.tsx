@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useLayoutEffect } from 'react'
 import { Link } from 'react-router'
 import gsap from 'gsap'
 import { SplitText } from 'gsap/SplitText'
@@ -89,7 +89,7 @@ export default function HeroFormations() {
 
   useDotsCanvas(canvasRef)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const ctx = gsap.context(() => {
       const split = new SplitText(titleRef.current, { type: 'words', mask: 'words' })
       gsap.set(split.words, { yPercent: 110 })
