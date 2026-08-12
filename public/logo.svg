@@ -1,0 +1,26 @@
+<svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- ProRisk Formations — monogramme bouclier PR + casque de chantier -->
+  <defs>
+    <linearGradient id="pr-shield" x1="100" y1="12" x2="100" y2="188" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F5A623"/>
+      <stop offset="1" stop-color="#D98A0B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Shield outline -->
+  <path d="M100 12 L172 38 V100 C172 142 142 172 100 188 C58 172 28 142 28 100 V38 L100 12 Z"
+        fill="#0B1524" stroke="url(#pr-shield)" stroke-width="8" stroke-linejoin="round"/>
+
+  <!-- Hard hat dome -->
+  <path d="M58 96 C58 74 76 58 100 58 C124 58 142 74 142 96 L58 96 Z" fill="#F5A623"/>
+  <!-- Hard hat ridge -->
+  <rect x="92" y="48" width="16" height="18" rx="4" fill="#F5A623"/>
+  <!-- Hard hat brim -->
+  <rect x="48" y="96" width="104" height="10" rx="5" fill="#F5A623"/>
+
+  <!-- PR monogram -->
+  <path d="M74 122 H92 C101 122 106 127 106 134 C106 141 101 146 92 146 H82 V158 H74 V122 Z M82 130 V138 H91 C94.5 138 96.5 136.4 96.5 134 C96.5 131.6 94.5 130 91 130 H82 Z"
+        fill="#F4F1EA"/>
+  <path d="M112 122 H130 C139 122 144 127 144 134 C144 139.4 141 143.2 136.4 145 L146 158 H136.8 L128.4 146.4 H120 V158 H112 V122 Z M120 130 V138.6 H129 C132.6 138.6 134.6 137 134.6 134.3 C134.6 131.7 132.6 130 129 130 H120 Z"
+        fill="#F4F1EA"/>
+</svg>

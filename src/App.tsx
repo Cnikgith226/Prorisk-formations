@@ -1,0 +1,42 @@
+import { Routes, Route } from 'react-router'
+import Layout from '@/components/Layout'
+import Home from '@/pages/Home'
+import Formations from '@/pages/Formations'
+import Thematique from '@/pages/Thematique'
+import APropos from '@/pages/APropos'
+import Ressources from '@/pages/Ressources'
+import Contact from '@/pages/Contact'
+import Login from '@/pages/Login'
+import Register from '@/pages/Register'
+import Dashboard from '@/pages/Dashboard'
+import Parcours from '@/pages/Parcours'
+import Qcm from '@/pages/Qcm'
+import Attestation from '@/pages/Attestation'
+import MentionsLegales from '@/pages/MentionsLegales'
+import Cgv from '@/pages/Cgv'
+import Confidentialite from '@/pages/Confidentialite'
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Home />} />
+        <Route path="formations" element={<Formations />} />
+        <Route path="thematique/:slug" element={<Thematique />} />
+        <Route path="a-propos" element={<APropos />} />
+        <Route path="ressources" element={<Ressources />} />
+        <Route path="contact" element={<Contact />} />
+        <Route path="login" element={<Login />} />
+        <Route path="register" element={<Register />} />
+        <Route path="dashboard" element={<Dashboard />} />
+        <Route path="parcours/:formationId" element={<Parcours />} />
+        <Route path="parcours/:formationId/qcm" element={<Qcm />} />
+        <Route path="attestation/:formationId" element={<Attestation />} />
+        <Route path="mentions-legales" element={<MentionsLegales />} />
+        <Route path="cgv" element={<Cgv />} />
+        <Route path="confidentialite" element={<Confidentialite />} />
+        <Route path="*" element={<Home />} />
+      </Route>
+    </Routes>
+  )
+}
