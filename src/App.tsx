@@ -15,6 +15,9 @@ import Attestation from '@/pages/Attestation'
 import MentionsLegales from '@/pages/MentionsLegales'
 import Cgv from '@/pages/Cgv'
 import Confidentialite from '@/pages/Confidentialite'
+import Pricing from '@/pages/Pricing'
+import Success from '@/pages/Success'
+import Cancel from '@/pages/Cancel'
 
 export default function App() {
   return (
@@ -35,6 +38,9 @@ export default function App() {
         <Route path="mentions-legales" element={<MentionsLegales />} />
         <Route path="cgv" element={<Cgv />} />
         <Route path="confidentialite" element={<Confidentialite />} />
+        <Route path="pricing" element={<Pricing />} />
+        <Route path="success" element={<Success />} />
+        <Route path="cancel" element={<Cancel />} />
         <Route path="*" element={<Home />} />
       </Route>
     </Routes>

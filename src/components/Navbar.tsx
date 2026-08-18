@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 const NAV_LINKS = [
   { to: '/', label: 'Accueil' },
   { to: '/formations', label: 'Nos Formations' },
+  { to: '/pricing', label: 'Tarifs' },
   { to: '/a-propos', label: 'À Propos' },
   { to: '/ressources', label: 'Ressources' },
   { to: '/contact', label: 'Contact' },
