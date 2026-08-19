@@ -1,11 +1,19 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
-import { Check, Star, X } from 'lucide-react'
+import { Check, Star, X, ShoppingCart, Lock } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Formule, Thematique } from './data'
 import { buildFormules } from './data'
+import { useAccess } from '@/context/AccessContext'
 
 const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1]
+
+const FORMULE_PRICE_IDS: Record<string, string> = {
+  essentiel: import.meta.env.VITE_STRIPE_PRICE_ESSENTIEL_ID || '',
+  complet: import.meta.env.VITE_STRIPE_PRICE_COMPLET_ID || '',
+  premium: import.meta.env.VITE_STRIPE_PRICE_PREMIUM_ID || '',
+}
 
 interface PricingGridProps {
   theme: Thematique
@@ -15,12 +23,63 @@ function FormuleCard({
   formule,
   theme,
   index,
+  themeId,
 }: {
   formule: Formule
   theme: Thematique
   index: number
+  themeId: string
 }) {
   const isPremium = formule.highlight
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const { hasFormationAccess } = useAccess()
+
+  const formationKey = `${themeId}-${formule.id}`
+  const hasAccess = hasFormationAccess(formationKey)
+
+  const handlePurchase = async () => {
+    const priceId = FORMULE_PRICE_IDS[formule.id]
+    if (!priceId) {
+      setError('Le prix Stripe n\'est pas configuré. Veuillez contacter l\'administrateur.')
+      return
+    }
+
+    setLoading(true)
+    setError(null)
+
+    try {
+      const res = await fetch('/api/create-checkout-session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          priceId,
+          mode: 'payment',
+          metadata: {
+            type: 'formation',
+            theme: themeId,
+            niveau: formule.id,
+            formationKey,
+          },
+        }),
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Erreur lors de la création de la session')
+      }
+
+      if (data.url) {
+        window.location.href = data.url
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Erreur inattendue'
+      setError(message)
+    } finally {
+      setLoading(false)
+    }
+  }
 
   return (
     <div
@@ -52,6 +111,14 @@ function FormuleCard({
           <span className="absolute -top-3.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-amber-400 px-4 py-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-night-950">
             <Star className="h-3 w-3 fill-night-950" />
             Recommandé — Meilleur rapport qualité-prix
+          </span>
+        )}
+
+        {/* Badge accès acquis */}
+        {hasAccess && (
+          <span className="absolute -top-3.5 right-4 flex items-center gap-1 whitespace-nowrap rounded-full bg-teal-400 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-night-950">
+            <Check className="h-3 w-3" />
+            Accès acquis
           </span>
         )}
 
@@ -97,19 +164,46 @@ function FormuleCard({
           ))}
         </ul>
 
+        {/* Erreur */}
+        {error && (
+          <p className="mt-4 text-center text-xs text-signal-red">{error}</p>
+        )}
+
         {/* CTA */}
         <motion.div whileTap={{ scale: 0.97 }} className="mt-8">
-          <Link
-            to="/register"
-            className={cn(
-              'flex w-full items-center justify-center rounded-full px-6 py-3.5 text-sm font-semibold transition-colors duration-300',
-              isPremium
-                ? 'bg-amber-400 text-night-950 hover:bg-amber-300'
-                : 'border border-night-700 text-ivory-50 hover:border-amber-400',
-            )}
-          >
-            Choisir {formule.nom}
-          </Link>
+          {hasAccess ? (
+            <Link
+              to={`/formations/${themeId}/${formule.id}`}
+              className={cn(
+                'flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold transition-colors duration-300',
+                'bg-teal-400 text-night-950 hover:bg-teal-300',
+              )}
+            >
+              <Check className="h-4 w-4" />
+              Accéder à la formation
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={handlePurchase}
+              disabled={loading}
+              className={cn(
+                'flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold transition-colors duration-300 disabled:opacity-60',
+                isPremium
+                  ? 'bg-amber-400 text-night-950 hover:bg-amber-300'
+                  : 'border border-night-700 text-ivory-50 hover:border-amber-400',
+              )}
+            >
+              {loading ? (
+                'Redirection...'
+              ) : (
+                <>
+                  <ShoppingCart className="h-4 w-4" />
+                  Acheter la formation
+                </>
+              )}
+            </button>
+          )}
         </motion.div>
 
         <p className="mt-5 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-ivory-500">
@@ -125,7 +219,7 @@ export default function PricingGrid({ theme }: PricingGridProps) {
   return (
     <div className="grid gap-6 pt-10 md:grid-cols-3 md:gap-6 lg:gap-8">
       {formules.map((f, i) => (
-        <FormuleCard key={f.id} formule={f} theme={theme} index={i} />
+        <FormuleCard key={f.id} formule={f} theme={theme} index={i} themeId={theme.id} />
       ))}
     </div>
   )

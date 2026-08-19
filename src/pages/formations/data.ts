@@ -285,7 +285,7 @@ export function buildFormules(theme: Thematique): Formule[] {
       nom: 'Essentiel',
       dureeBadge: '2H EN LIGNE',
       duree: '2 heures',
-      prix: 99,
+      prix: 39,
       accesJours: 10,
       features: [
         { label: 'Réglementation complète de la thématique', included: true },
@@ -303,7 +303,7 @@ export function buildFormules(theme: Thematique): Formule[] {
       nom: 'Complet',
       dureeBadge: '4H EN LIGNE',
       duree: '4 heures',
-      prix: 149,
+      prix: 69,
       accesJours: 20,
       features: [
         { label: 'Tout le niveau Essentiel', included: true, strong: true },
@@ -320,7 +320,7 @@ export function buildFormules(theme: Thematique): Formule[] {
       nom: 'Premium',
       dureeBadge: '6H EN LIGNE',
       duree: '6 heures',
-      prix: 199,
+      prix: 99,
       accesJours: 30,
       highlight: true,
       features: [

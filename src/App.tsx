@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router'
 import Layout from '@/components/Layout'
+import { AccessProvider } from '@/context/AccessContext'
 import Home from '@/pages/Home'
 import Formations from '@/pages/Formations'
 import Thematique from '@/pages/Thematique'
@@ -21,28 +22,30 @@ import Cancel from '@/pages/Cancel'
 
 export default function App() {
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route index element={<Home />} />
-        <Route path="formations" element={<Formations />} />
-        <Route path="thematique/:slug" element={<Thematique />} />
-        <Route path="a-propos" element={<APropos />} />
-        <Route path="ressources" element={<Ressources />} />
-        <Route path="contact" element={<Contact />} />
-        <Route path="login" element={<Login />} />
-        <Route path="register" element={<Register />} />
-        <Route path="dashboard" element={<Dashboard />} />
-        <Route path="parcours/:formationId" element={<Parcours />} />
-        <Route path="parcours/:formationId/qcm" element={<Qcm />} />
-        <Route path="attestation/:formationId" element={<Attestation />} />
-        <Route path="mentions-legales" element={<MentionsLegales />} />
-        <Route path="cgv" element={<Cgv />} />
-        <Route path="confidentialite" element={<Confidentialite />} />
-        <Route path="pricing" element={<Pricing />} />
-        <Route path="success" element={<Success />} />
-        <Route path="cancel" element={<Cancel />} />
-        <Route path="*" element={<Home />} />
-      </Route>
-    </Routes>
+    <AccessProvider>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<Home />} />
+          <Route path="formations" element={<Formations />} />
+          <Route path="thematique/:slug" element={<Thematique />} />
+          <Route path="a-propos" element={<APropos />} />
+          <Route path="ressources" element={<Ressources />} />
+          <Route path="contact" element={<Contact />} />
+          <Route path="login" element={<Login />} />
+          <Route path="register" element={<Register />} />
+          <Route path="dashboard" element={<Dashboard />} />
+          <Route path="parcours/:formationId" element={<Parcours />} />
+          <Route path="parcours/:formationId/qcm" element={<Qcm />} />
+          <Route path="attestation/:formationId" element={<Attestation />} />
+          <Route path="mentions-legales" element={<MentionsLegales />} />
+          <Route path="cgv" element={<Cgv />} />
+          <Route path="confidentialite" element={<Confidentialite />} />
+          <Route path="pricing" element={<Pricing />} />
+          <Route path="success" element={<Success />} />
+          <Route path="cancel" element={<Cancel />} />
+          <Route path="*" element={<Home />} />
+        </Route>
+      </Routes>
+    </AccessProvider>
   )
 }

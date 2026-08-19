@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router';
 import { motion } from 'framer-motion';
-import { CheckCircle, ArrowRight, ExternalLink } from 'lucide-react';
+import { CheckCircle, ArrowRight, ExternalLink, BookOpen } from 'lucide-react';
 import { NAV_HEIGHT } from '@/components/Navbar';
+import { useAccess } from '@/context/AccessContext';
+import { FORMULAS } from '@/pages/formations/data';
 
 export default function Success() {
   const [searchParams] = useSearchParams();
   const sessionId = searchParams.get('session_id');
+  const formationId = searchParams.get('formation');
+  const { grantFormation, grantAllAccess } = useAccess();
   const [info, setInfo] = useState<{
     customerId: string;
     subscription: {
@@ -14,6 +18,8 @@ export default function Success() {
       currentPeriodEnd: number;
       interval: string;
     } | null;
+    paymentType: 'subscription' | 'payment';
+    priceId?: string;
   } | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -26,17 +32,38 @@ export default function Success() {
     fetch(`/api/subscription?session_id=${encodeURIComponent(sessionId)}`)
       .then((res) => res.json())
       .then((data) => {
-        setInfo({
+        const result = {
           customerId: data.customerId || '',
           subscription: data.subscription || null,
-        });
+          paymentType: data.subscription ? 'subscription' as const : 'payment' as const,
+          priceId: data.priceId || '',
+        };
+        setInfo(result);
+
         if (data.customerId) {
           localStorage.setItem('prorisk_stripe_customer_id', data.customerId);
+        }
+
+        // Grant access based on payment type
+        if (data.subscription) {
+          // Subscription = access to all formations
+          grantAllAccess();
+        } else if (formationId) {
+          // One-time payment = access to specific formation
+          grantFormation(formationId);
+        } else if (data.priceId) {
+          // Try to determine formation from price ID
+          const formula = FORMULAS.find(f => f.priceId === data.priceId);
+          if (formula) {
+            // Grant access to all formations of this level
+            // For now, we'll grant access to all formations (simplified)
+            grantAllAccess();
+          }
         }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [sessionId]);
+  }, [sessionId, formationId, grantFormation, grantAllAccess]);
 
   const handleManageSubscription = async () => {
     const customerId =
@@ -59,6 +86,9 @@ export default function Success() {
     }
   };
 
+  const isSubscription = info?.paymentType === 'subscription';
+  const purchasedFormation = formationId;
+
   return (
     <main style={{ paddingTop: NAV_HEIGHT }}>
       <section className="flex min-h-[calc(100vh-72px)] items-center justify-center px-6 py-20">
@@ -78,15 +108,18 @@ export default function Success() {
           </motion.div>
 
           <h1 className="font-display text-3xl font-bold text-ivory-50 md:text-4xl">
-            Merci pour votre souscription !
+            {isSubscription ? 'Merci pour votre souscription !' : 'Paiement confirmé !'}
           </h1>
 
           <p className="mt-4 text-ivory-300">
-            Votre paiement a été confirmé. Vous avez maintenant accès à
-            l'ensemble de nos formations.
+            {isSubscription
+              ? "Votre paiement a été confirmé. Vous avez maintenant accès à l'ensemble de nos formations."
+              : purchasedFormation
+                ? "Votre achat est confirmé. Vous avez maintenant accès à cette formation."
+                : "Votre paiement a été confirmé."}
           </p>
 
-          {!loading && info?.subscription && (
+          {!loading && isSubscription && info?.subscription && (
             <div className="mt-8 rounded-xl border border-night-700 bg-night-900/60 p-6 text-left">
               <h2 className="label-mono text-ivory-500">Votre abonnement</h2>
               <div className="mt-3 space-y-2 text-sm">
@@ -116,16 +149,38 @@ export default function Success() {
             </div>
           )}
 
-          <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <Link
-              to="/formations"
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-night-950 transition-all hover:-translate-y-0.5 hover:bg-amber-300"
-            >
-              Explorer les formations
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+          {!loading && !isSubscription && purchasedFormation && (
+            <div className="mt-8 rounded-xl border border-night-700 bg-night-900/60 p-6 text-left">
+              <h2 className="label-mono text-ivory-500">Votre achat</h2>
+              <div className="mt-3 flex items-center gap-3">
+                <BookOpen className="h-5 w-5 text-amber-400" />
+                <span className="text-ivory-50 font-medium">
+                  Formation débloquée
+                </span>
+              </div>
+            </div>
+          )}
 
-            {info?.customerId && (
+          <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:justify-center">
+            {purchasedFormation ? (
+              <Link
+                to={`/parcours/${purchasedFormation}`}
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-night-950 transition-all hover:-translate-y-0.5 hover:bg-amber-300"
+              >
+                Accéder à ma formation
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            ) : (
+              <Link
+                to="/formations"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-amber-400 px-6 py-3 text-sm font-semibold text-night-950 transition-all hover:-translate-y-0.5 hover:bg-amber-300"
+              >
+                Explorer les formations
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
+
+            {isSubscription && info?.customerId && (
               <button
                 type="button"
                 onClick={handleManageSubscription}

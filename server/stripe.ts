@@ -18,20 +18,30 @@ const origin = process.env.APP_ORIGIN || 'http://localhost:5000';
 export const createCheckoutSession = async (req: Request, res: Response) => {
   try {
     const stripe = getStripe();
-    const { priceId, mode } = req.body as { priceId?: string; mode?: string };
+    const { priceId, mode, formationId } = req.body as {
+      priceId?: string;
+      mode?: string;
+      formationId?: string;
+    };
 
     if (!priceId) {
       res.status(400).json({ error: 'priceId is required' });
       return;
     }
 
+    const sessionMode = (mode as 'subscription' | 'payment') || 'subscription';
+    const successUrl = formationId
+      ? `${origin}/success?session_id={CHECKOUT_SESSION_ID}&formation=${encodeURIComponent(formationId)}`
+      : `${origin}/success?session_id={CHECKOUT_SESSION_ID}`;
+
     const session = await stripe.checkout.sessions.create({
-      mode: (mode as 'subscription' | 'payment') || 'subscription',
+      mode: sessionMode,
       payment_method_types: ['card'],
       line_items: [{ price: priceId, quantity: 1 }],
-      success_url: `${origin}/success?session_id={CHECKOUT_SESSION_ID}`,
+      success_url: successUrl,
       cancel_url: `${origin}/cancel`,
       allow_promotion_codes: true,
+      metadata: formationId ? { formationId } : {},
     });
 
     res.json({ url: session.url, sessionId: session.id });
@@ -77,8 +87,27 @@ export const getSubscription = async (req: Request, res: Response) => {
 
     const session = await stripe.checkout.sessions.retrieve(sessionId);
 
+    // One-time payment
+    if (session.mode === 'payment') {
+      res.json({
+        status: session.payment_status,
+        paymentType: 'one-time' as const,
+        customerId:
+          typeof session.customer === 'string' ? session.customer : '',
+        formationId: session.metadata?.formationId || null,
+        priceId: session.line_items?.data[0]?.price.id || null,
+        subscription: null,
+      });
+      return;
+    }
+
+    // Subscription
     if (!session.customer || !session.subscription) {
-      res.json({ status: session.payment_status, subscription: null });
+      res.json({
+        status: session.payment_status,
+        paymentType: 'subscription' as const,
+        subscription: null,
+      });
       return;
     }
 
@@ -88,6 +117,7 @@ export const getSubscription = async (req: Request, res: Response) => {
 
     res.json({
       status: session.payment_status,
+      paymentType: 'subscription' as const,
       customerId:
         typeof session.customer === 'string' ? session.customer : '',
       subscription: {
