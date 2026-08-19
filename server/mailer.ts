@@ -1,17 +1,22 @@
 import nodemailer from 'nodemailer'
 
-const host = process.env.ZOHO_SMTP_HOST || 'smtp.zoho.eu'
-const port = parseInt(process.env.ZOHO_SMTP_PORT || '465', 10)
-const user = process.env.ZOHO_SMTP_USER || ''
-const pass = process.env.ZOHO_SMTP_PASS || ''
-const from = process.env.ZOHO_SMTP_FROM || 'ProRisk Formations <contact@prorisk-formations.com>'
+let _transporter: nodemailer.Transporter | null = null
 
-export const transporter = nodemailer.createTransport({
-  host,
-  port,
-  secure: port === 465,
-  auth: user && pass ? { user, pass } : undefined,
-})
+function getTransporter() {
+  if (!_transporter) {
+    const host = process.env.ZOHO_SMTP_HOST || 'smtp.zoho.eu'
+    const port = parseInt(process.env.ZOHO_SMTP_PORT || '465', 10)
+    const user = process.env.ZOHO_SMTP_USER || ''
+    const pass = process.env.ZOHO_SMTP_PASS || ''
+    _transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      auth: user && pass ? { user, pass } : undefined,
+    })
+  }
+  return _transporter
+}
 
 export async function sendMail(
   to: string,
@@ -19,8 +24,9 @@ export async function sendMail(
   html: string,
   opts?: { replyTo?: string },
 ): Promise<boolean> {
+  const from = process.env.ZOHO_SMTP_FROM || 'ProRisk Formations <contact@prorisk-formations.com>'
   try {
-    await transporter.sendMail({
+    await getTransporter().sendMail({
       from,
       to,
       subject,

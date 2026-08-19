@@ -1,8 +1,8 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import dotenv from 'dotenv';
 import {
   createCheckoutSession,
   createPortalSession,
@@ -10,8 +10,6 @@ import {
   handleWebhook,
 } from './stripe.js';
 import mailRouter from './mail-routes.js';
-
-dotenv.config({ override: true });
 
 const app = express();
 const PORT = process.env.PORT || 3001;
