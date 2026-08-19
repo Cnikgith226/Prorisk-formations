@@ -1,11 +1,11 @@
 const ITEMS = [
-  'Risques Plomb',
-  'Risques Amiante',
+  'Sensibilisation Amiante',
+  'Sensibilisation Plomb',
   'Silice Cristalline',
   'Curage & Démolition',
-  'Attestation de fin de formation',
+  'Certificat de formation',
+  'Conforme Code du travail',
   'Accès 24h/24',
-  'Paiement sécurisé Stripe',
 ]
 
 export default function MarqueeSection() {

@@ -9,7 +9,7 @@ const TESTIMONIALS = [
     role: 'Responsable HSE',
     avatar: '/avatar-karim.png',
     quote:
-      "Une formation claire et directement applicable sur chantier. L'attestation a été reçue immédiatement après le quiz.",
+      "Une formation claire et directement applicable sur chantier. Le certificat de formation a été reçu immédiatement après le quiz.",
   },
   {
     name: 'Stéphanie L.',

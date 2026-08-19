@@ -91,7 +91,7 @@ export default function CtaSection() {
             <em className="font-semibold italic text-amber-400">équipes</em> ?
           </h2>
           <p data-cta-fade className="mt-5 max-w-xl leading-[1.65] text-ivory-300">
-            Accès immédiat après paiement. Attestation incluse. Support sous 24–48h.
+            Accès immédiat après paiement. Certificat de formation délivré dès validation. Support sous 24–48h.
           </p>
           <div data-cta-fade className="mt-10 flex flex-wrap items-center justify-center gap-4">
             <Link

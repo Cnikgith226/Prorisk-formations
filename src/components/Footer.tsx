@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
-import { ShieldCheck } from 'lucide-react'
+import { ShieldCheck, Mail } from 'lucide-react'
+import { useState } from 'react'
 
 const COLUMNS = [
   {
@@ -31,6 +32,26 @@ const COLUMNS = [
 ]
 
 export default function Footer() {
+  const [nlEmail, setNlEmail] = useState('')
+  const [nlStatus, setNlStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+
+  const handleNewsletter = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!nlEmail.trim()) return
+    setNlStatus('loading')
+    try {
+      const res = await fetch('/api/newsletter/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: nlEmail.trim() }),
+      })
+      const data = await res.json()
+      setNlStatus(data.ok ? 'success' : 'error')
+    } catch {
+      setNlStatus('error')
+    }
+  }
+
   return (
     <footer className="border-t border-night-700 bg-night-950">
       <div className="container-site grid gap-12 py-16 md:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
@@ -50,6 +71,36 @@ export default function Footer() {
           >
             contact@prorisk-formations.com
           </a>
+
+          <form onSubmit={handleNewsletter} className="mt-6 flex flex-col gap-2">
+            <label className="label-mono text-[11px] uppercase tracking-[0.1em] text-ivory-400">
+              <Mail className="mr-1.5 inline h-3.5 w-3.5 text-amber-400" />
+              Recevez nos articles gratuits
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="email"
+                required
+                placeholder="votre@email.fr"
+                value={nlEmail}
+                onChange={(e) => setNlEmail(e.target.value)}
+                className="flex-1 rounded-lg border border-night-600 bg-night-900 px-3 py-2 text-sm text-ivory-100 placeholder:text-ivory-600 focus:border-amber-400 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={nlStatus === 'loading'}
+                className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-night-950 transition-colors hover:bg-amber-300 disabled:opacity-50"
+              >
+                {nlStatus === 'loading' ? '...' : 'OK'}
+              </button>
+            </div>
+            {nlStatus === 'success' && (
+              <p className="text-xs text-teal-400">Merci ! Vérifiez votre boîte mail.</p>
+            )}
+            {nlStatus === 'error' && (
+              <p className="text-xs text-signal-red">Erreur. Réessayez.</p>
+            )}
+          </form>
         </div>
 
         {COLUMNS.map((col) => (

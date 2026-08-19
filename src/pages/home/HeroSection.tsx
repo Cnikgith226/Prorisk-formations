@@ -6,8 +6,6 @@ import { ArrowRight, ShieldCheck, Clock, FileBadge } from 'lucide-react'
 
 gsap.registerPlugin(SplitText)
 
-const STATS = ['4 thématiques', '12 formations', '3 niveaux']
-
 /** Canvas 2D : grille de points dont certains « respirent » en ambre. */
 function useDotsCanvas(canvasRef: React.RefObject<HTMLCanvasElement | null>) {
   useEffect(() => {
@@ -84,7 +82,6 @@ export default function HeroSection({ topOffset }: { topOffset: number }) {
   const rootRef = useRef<HTMLElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
-  const statRef = useRef<HTMLSpanElement>(null)
   const titleRef = useRef<HTMLHeadingElement>(null)
 
   useDotsCanvas(canvasRef)
@@ -135,29 +132,6 @@ export default function HeroSection({ topOffset }: { topOffset: number }) {
         delay: 1.4,
       })
 
-      // Mini-stat rotative
-      let statIndex = 0
-      const statTimer = window.setInterval(() => {
-        if (!statRef.current) return
-        gsap.to(statRef.current, {
-          y: -8,
-          opacity: 0,
-          duration: 0.3,
-          ease: 'power2.in',
-          onComplete: () => {
-            statIndex = (statIndex + 1) % STATS.length
-            if (statRef.current) {
-              statRef.current.textContent = STATS[statIndex]
-              gsap.fromTo(
-                statRef.current,
-                { y: 8, opacity: 0 },
-                { y: 0, opacity: 1, duration: 0.3, ease: 'power2.out' },
-              )
-            }
-          },
-        })
-      }, 2600)
-
       // Parallax curseur sur la carte glass (max 12px)
       const quickX = gsap.quickTo(cardRef.current, 'x', { duration: 0.6, ease: 'power3.out' })
       const quickRot = gsap.quickTo(cardRef.current, 'rotation', { duration: 0.6, ease: 'power3.out' })
@@ -171,7 +145,6 @@ export default function HeroSection({ topOffset }: { topOffset: number }) {
       rootRef.current?.addEventListener('mousemove', onMouse)
 
       return () => {
-        window.clearInterval(statTimer)
         rootRef.current?.removeEventListener('mousemove', onMouse)
         split.revert()
       }
@@ -208,19 +181,16 @@ export default function HeroSection({ topOffset }: { topOffset: number }) {
         <div className="grid w-full items-center gap-16 py-24 lg:grid-cols-[1fr_360px]">
           <div className="max-w-[720px]">
             <p data-hero-fade className="label-mono text-amber-400">
-              [ Formations certifiantes — Prévention des risques BTP ]
+              [ Sensibilisation aux risques — Amiante · Plomb · Silice · Curage ]
             </p>
             <h1
               ref={titleRef}
               className="mt-6 font-display text-[clamp(2.75rem,6vw,5rem)] font-extrabold leading-[1.02] tracking-[-0.03em] text-ivory-50"
             >
-              Formez vos équipes aux{' '}
-              <em className="font-semibold italic text-amber-400">risques</em> du BTP
+              La <em className="font-semibold italic text-amber-400">conformité</em> n'attend pas.
             </h1>
             <p data-hero-fade className="mt-6 max-w-xl text-lg leading-[1.65] text-ivory-300">
-              Des formations en ligne certifiantes sur le plomb, l'amiante, la silice
-              cristalline et le curage-démolition. Attestation incluse, accès immédiat
-              24h/24.
+              Sensibilisez vos équipes aux risques amiante, plomb, silice et curage-démolition dès aujourd'hui. 100 % en ligne, inscription en 2 minutes, certificat de formation délivré dès la validation.
             </p>
             <div data-hero-fade className="mt-10 flex flex-wrap items-center gap-4">
               <Link
@@ -231,10 +201,10 @@ export default function HeroSection({ topOffset }: { topOffset: number }) {
                 <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
               </Link>
               <Link
-                to="/register"
+                to="/ressources"
                 className="rounded-xl border border-night-700 px-7 py-3.5 font-medium text-ivory-50 transition-colors duration-300 hover:border-amber-400"
               >
-                Extrait gratuit
+                Lire un article gratuit
               </Link>
             </div>
 
@@ -244,9 +214,9 @@ export default function HeroSection({ topOffset }: { topOffset: number }) {
               className="mt-12 flex flex-wrap gap-x-8 gap-y-3 border-t border-night-700/80 pt-6"
             >
               {[
-                { icon: ShieldCheck, text: 'Stripe — Paiement sécurisé' },
-                { icon: Clock, text: '24h/24 — Accès immédiat' },
-                { icon: FileBadge, text: 'PDF — Attestation incluse' },
+                { icon: ShieldCheck, text: 'Conforme Code du travail' },
+                { icon: Clock, text: 'Inscription 2 min · Accès immédiat' },
+                { icon: FileBadge, text: 'Certificat de formation PDF' },
               ].map(({ icon: Icon, text }) => (
                 <span key={text} className="flex items-center gap-2">
                   <Icon className="h-3.5 w-3.5 text-amber-400" />
@@ -263,37 +233,28 @@ export default function HeroSection({ topOffset }: { topOffset: number }) {
               className="rounded-2xl border border-night-700 bg-night-800/40 p-8 opacity-0 backdrop-blur-[20px]"
             >
               <p className="label-mono text-ivory-500">ProRisk en bref</p>
-              <p className="mt-4 font-display text-2xl font-bold text-ivory-50">
-                <span ref={statRef} className="inline-block">4 thématiques</span>
-              </p>
-              <p className="mt-1 text-[15px] text-ivory-300">
-                de prévention des risques, 100% en ligne
-              </p>
-              {/* Sparkline décorative */}
-              <svg viewBox="0 0 260 64" className="mt-6 w-full" aria-hidden>
-                <polyline
-                  points="0,52 26,46 52,50 78,36 104,40 130,28 156,32 182,20 208,24 234,12 260,16"
-                  fill="none"
-                  stroke="#F5A623"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                />
-                <polyline
-                  points="0,52 26,46 52,50 78,36 104,40 130,28 156,32 182,20 208,24 234,12 260,16 260,64 0,64"
-                  fill="url(#spark-fill)"
-                  stroke="none"
-                />
-                <defs>
-                  <linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stopColor="#F5A623" stopOpacity="0.25" />
-                    <stop offset="1" stopColor="#F5A623" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-              </svg>
-              <div className="mt-6 flex items-center justify-between border-t border-night-700 pt-4">
-                <span className="label-mono text-ivory-500">Attestation</span>
-                <span className="label-mono text-teal-400">Incluse</span>
+              <ul className="mt-4 space-y-2 text-[15px] text-ivory-300">
+                <li className="flex items-center gap-2">
+                  <span className="inline-block h-1.5 w-1.5 rotate-45 bg-amber-400" />
+                  4 thématiques réglementaires
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="inline-block h-1.5 w-1.5 rotate-45 bg-amber-400" />
+                  12 formations en ligne
+                </li>
+                <li className="flex items-center gap-2">
+                  <span className="inline-block h-1.5 w-1.5 rotate-45 bg-amber-400" />
+                  Dès 39 € · Accès 10 à 30 jours
+                </li>
+              </ul>
+              <Link
+                to="/formations"
+                className="mt-6 block w-full rounded-full bg-amber-400 py-3 text-center font-semibold text-night-950 transition-colors hover:bg-amber-300"
+              >
+                Voir les formations
+              </Link>
+              <div className="mt-4 flex items-center justify-center border-t border-night-700 pt-4">
+                <span className="label-mono text-teal-400">Certificat inclus</span>
               </div>
             </div>
           </div>

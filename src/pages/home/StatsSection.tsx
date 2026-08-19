@@ -4,8 +4,8 @@ import { motion, useInView } from 'framer-motion'
 const STATS = [
   { value: 4, suffix: '', label: 'Thématiques' },
   { value: 12, suffix: '', label: 'Formations' },
-  { value: 3, suffix: '', label: 'Niveaux' },
-  { value: 100, suffix: '%', label: 'En ligne' },
+  { value: 39, suffix: ' €', label: 'Dès' },
+  { value: 24, suffix: '/24', label: 'Accès' },
 ]
 
 function Counter({ value, suffix }: { value: number; suffix: string }) {

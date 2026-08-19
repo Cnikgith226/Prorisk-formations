@@ -75,6 +75,12 @@ export default function Register() {
     setStatus('loading')
     window.setTimeout(() => {
       setStatus('success')
+      // Fire-and-forget welcome email
+      fetch('/api/mail/welcome', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, name: firstName }),
+      }).catch(() => {})
       window.setTimeout(() => navigate('/dashboard'), 1600)
     }, 800)
   }

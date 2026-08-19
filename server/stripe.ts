@@ -1,5 +1,9 @@
 import Stripe from 'stripe';
 import type { Request, Response } from 'express';
+import { appendStripeEvent } from './mail-routes.js';
+import { sendMail } from './mailer.js';
+import { purchaseFormationHtml, purchaseFormationSubject } from './emails/purchase-formation.html.js';
+import { subscriptionHtml, subscriptionSubject } from './emails/subscription.html.js';
 
 function getStripe(): Stripe {
   const key = process.env.STRIPE_SECRET_KEY;
@@ -178,6 +182,38 @@ export const handleWebhook = async (req: Request, res: Response) => {
       console.log(
         `[stripe] checkout.session.completed: ${session.id}, customer: ${session.customer}`,
       );
+      appendStripeEvent({ type: event.type, sessionId: session.id, customer: session.customer });
+
+      const customerEmail = session.customer_details?.email || session.customer_email || '';
+      const baseUrl = process.env.APP_BASE_URL || process.env.APP_ORIGIN || 'http://localhost:5000';
+
+      if (session.mode === 'payment' && customerEmail) {
+        const meta = session.metadata || {};
+        const formationName = meta.formationId || 'Formation ProRisk';
+        sendMail(customerEmail, purchaseFormationSubject(formationName), purchaseFormationHtml({
+          formationName,
+          thematic: meta.thematic || '',
+          level: meta.level || '',
+          duration: meta.duration || '',
+          price: meta.price || '',
+          startDate: new Date().toLocaleDateString('fr-FR'),
+          endDate: meta.accessDays ? new Date(Date.now() + parseInt(meta.accessDays) * 86400000).toLocaleDateString('fr-FR') : '',
+          formationUrl: `${baseUrl}/formations`,
+        })).catch((err) => console.error('[stripe] purchase email error:', err));
+      }
+
+      if (session.mode === 'subscription' && customerEmail) {
+        const isAnnual = session.metadata?.priceId === process.env.STRIPE_PRICE_ANNUAL_ID;
+        const plan = isAnnual ? 'Annuel 290€/an' : 'Mensuel 29€/mois';
+        const amount = isAnnual ? '290 €' : '29 €';
+        sendMail(customerEmail, subscriptionSubject, subscriptionHtml({
+          plan,
+          amount,
+          startDate: new Date().toLocaleDateString('fr-FR'),
+          nextRenewalDate: '',
+          accountUrl: `${baseUrl}/dashboard`,
+        })).catch((err) => console.error('[stripe] subscription email error:', err));
+      }
       break;
     }
     case 'customer.subscription.updated': {
@@ -185,6 +221,7 @@ export const handleWebhook = async (req: Request, res: Response) => {
       console.log(
         `[stripe] subscription.updated: ${subscription.id}, status: ${subscription.status}`,
       );
+      appendStripeEvent({ type: event.type, subscriptionId: subscription.id, status: subscription.status });
       break;
     }
     case 'customer.subscription.deleted': {
@@ -192,6 +229,7 @@ export const handleWebhook = async (req: Request, res: Response) => {
       console.log(
         `[stripe] subscription.deleted: ${subscription.id}`,
       );
+      appendStripeEvent({ type: event.type, subscriptionId: subscription.id });
       break;
     }
     default:

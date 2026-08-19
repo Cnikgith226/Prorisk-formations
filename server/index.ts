@@ -9,6 +9,7 @@ import {
   getSubscription,
   handleWebhook,
 } from './stripe.js';
+import mailRouter from './mail-routes.js';
 
 dotenv.config({ override: true });
 
@@ -28,6 +29,9 @@ app.use(express.json());
 app.post('/api/create-checkout-session', createCheckoutSession);
 app.post('/api/create-portal-session', createPortalSession);
 app.get('/api/subscription', getSubscription);
+
+// Mail & newsletter routes
+app.use(mailRouter);
 
 const distPath = path.resolve(__dirname, '../dist');
 app.use(express.static(distPath));
