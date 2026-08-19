@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { CheckCircle, ArrowRight, ExternalLink, BookOpen } from 'lucide-react';
 import { NAV_HEIGHT } from '@/components/Navbar';
 import { useAccess } from '@/context/AccessContext';
-import { FORMULAS } from '@/pages/formations/data';
+import { LEVELS } from '@/pages/formations/data';
 
 export default function Success() {
   const [searchParams] = useSearchParams();
@@ -53,8 +53,8 @@ export default function Success() {
           grantFormation(formationId);
         } else if (data.priceId) {
           // Try to determine formation from price ID
-          const formula = FORMULAS.find(f => f.priceId === data.priceId);
-          if (formula) {
+          const level = LEVELS.find(l => l.priceId === data.priceId);
+          if (level) {
             // Grant access to all formations of this level
             // For now, we'll grant access to all formations (simplified)
             grantAllAccess();
