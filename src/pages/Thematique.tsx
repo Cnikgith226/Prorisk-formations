@@ -1,7 +1,7 @@
 import { useParams, Link } from 'react-router';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Check, Clock, BookOpen, Lock } from 'lucide-react';
-import { THEMES, LEVELS } from '@/pages/formations/data';
+import { THEMATIQUES } from '@/pages/formations/data';
 import { articles } from '@/data/articles';
 import { useAccess } from '@/context/AccessContext';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,7 @@ export default function Thematique() {
   const { slug } = useParams<{ slug: string }>();
   const { hasFormationAccess } = useAccess();
 
-  const theme = THEMES.find(t => t.id === slug);
+  const theme = THEMATIQUES.find(t => t.slug === slug);
 
   if (!theme) {
     return (

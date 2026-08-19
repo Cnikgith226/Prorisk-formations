@@ -384,3 +384,33 @@ export const FAQ_ITEMS = [
     a: 'Absolument. Les transactions sont chiffrées et traitées par Stripe, leader du paiement en ligne. Aucune donnée bancaire n\'est stockée sur nos serveurs, et votre facture est disponible dans votre espace.',
   },
 ]
+
+export const LEVELS = [
+  { 
+    key: 'essentiel', 
+    name: 'Essentiel',
+    price: 39,
+    priceId: 'price_1U6599QM5LtIjhrCtwJ4hPK8',
+    duration: '2h',
+    accessDays: 10,
+    features: ['Quiz de validation', 'Attestation de fin de formation']
+  },
+  { 
+    key: 'complet', 
+    name: 'Complet',
+    price: 69,
+    priceId: 'price_1U659AQM5LtIjhrCCMEwVf60',
+    duration: '4h',
+    accessDays: 20,
+    features: ['Quiz de validation', 'Attestation de fin de formation', 'Études de cas chantier']
+  },
+  { 
+    key: 'premium', 
+    name: 'Premium',
+    price: 99,
+    priceId: 'price_1U659AQM5LtIjhrCHSYjqUZX',
+    duration: '6h',
+    accessDays: 30,
+    features: ['Quiz de validation', 'Attestation de fin de formation', 'Études de cas chantier', 'Fiches mémo téléchargeables', 'Module expertise avancé', 'Support prioritaire']
+  },
+] as const;
