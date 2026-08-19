@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { motion } from 'framer-motion';
 import { Search, Filter, Calendar, Eye, Lock, ArrowRight } from 'lucide-react';
 import { articles, ARTICLE_CATEGORIES, ARTICLE_THEMATICS, type ArticleCategory, type FormationThematic } from '@/data/articles';

@@ -1,4 +1,4 @@
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link } from 'react-router';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Check, Clock, BookOpen, Lock } from 'lucide-react';
 import { THEMES, LEVELS } from '@/pages/formations/data';

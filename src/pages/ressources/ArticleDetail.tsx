@@ -1,4 +1,4 @@
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Calendar, Eye, Lock, Share2, Copy, Linkedin, Twitter, Shield, Check, ExternalLink } from 'lucide-react';
