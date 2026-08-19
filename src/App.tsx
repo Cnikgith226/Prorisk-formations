@@ -6,6 +6,7 @@ import Formations from '@/pages/Formations'
 import Thematique from '@/pages/Thematique'
 import APropos from '@/pages/APropos'
 import Ressources from '@/pages/Ressources'
+import ArticleDetail from '@/pages/ressources/ArticleDetail'
 import Contact from '@/pages/Contact'
 import Login from '@/pages/Login'
 import Register from '@/pages/Register'
@@ -27,9 +28,10 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="formations" element={<Formations />} />
-          <Route path="thematique/:slug" element={<Thematique />} />
+          <Route path="thematiques/:slug" element={<Thematique />} />
           <Route path="a-propos" element={<APropos />} />
           <Route path="ressources" element={<Ressources />} />
+          <Route path="ressources/:slug" element={<ArticleDetail />} />
           <Route path="contact" element={<Contact />} />
           <Route path="login" element={<Login />} />
           <Route path="register" element={<Register />} />

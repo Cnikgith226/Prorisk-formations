@@ -18,10 +18,12 @@ const origin = process.env.APP_ORIGIN || 'http://localhost:5000';
 export const createCheckoutSession = async (req: Request, res: Response) => {
   try {
     const stripe = getStripe();
-    const { priceId, mode, formationId } = req.body as {
+    const { priceId, mode, formationId, pass24h, articleSlug } = req.body as {
       priceId?: string;
       mode?: string;
       formationId?: string;
+      pass24h?: boolean;
+      articleSlug?: string;
     };
 
     if (!priceId) {
@@ -30,9 +32,22 @@ export const createCheckoutSession = async (req: Request, res: Response) => {
     }
 
     const sessionMode = (mode as 'subscription' | 'payment') || 'subscription';
-    const successUrl = formationId
-      ? `${origin}/success?session_id={CHECKOUT_SESSION_ID}&formation=${encodeURIComponent(formationId)}`
-      : `${origin}/success?session_id={CHECKOUT_SESSION_ID}`;
+    
+    let successUrl = `${origin}/success?session_id={CHECKOUT_SESSION_ID}`;
+    if (formationId) {
+      successUrl += `&formation=${encodeURIComponent(formationId)}`;
+    }
+    if (pass24h) {
+      successUrl += `&pass24h=true`;
+      if (articleSlug) {
+        successUrl += `&article=${encodeURIComponent(articleSlug)}`;
+      }
+    }
+
+    const metadata: Record<string, string> = {};
+    if (formationId) metadata.formationId = formationId;
+    if (pass24h) metadata.type = 'pass24h';
+    if (articleSlug) metadata.articleSlug = articleSlug;
 
     const session = await stripe.checkout.sessions.create({
       mode: sessionMode,
@@ -41,7 +56,7 @@ export const createCheckoutSession = async (req: Request, res: Response) => {
       success_url: successUrl,
       cancel_url: `${origin}/cancel`,
       allow_promotion_codes: true,
-      metadata: formationId ? { formationId } : {},
+      metadata,
     });
 
     res.json({ url: session.url, sessionId: session.id });

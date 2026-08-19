@@ -1,57 +1,266 @@
-import { useParams } from 'react-router'
-import { motion, useScroll, useSpring } from 'framer-motion'
-import HeroThematique from '@/pages/thematique/HeroThematique'
-import ObjectifsSection from '@/pages/thematique/ObjectifsSection'
-import ActualitesSection from '@/pages/thematique/ActualitesSection'
-import AutresThematiques from '@/pages/thematique/AutresThematiques'
-import PricingGrid from '@/pages/formations/PricingGrid'
-import { getThematique } from '@/pages/formations/data'
+import { useParams, Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { ArrowLeft, Check, Clock, BookOpen, Lock } from 'lucide-react';
+import { THEMES, LEVELS } from '@/pages/formations/data';
+import { articles } from '@/data/articles';
+import { useAccess } from '@/context/AccessContext';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { toast } from 'sonner';
 
-/** Barre de progression de lecture (3px, ambre) — haut de page. */
-function ReadingProgress() {
-  const { scrollYProgress } = useScroll()
-  const scaleX = useSpring(scrollYProgress, { stiffness: 120, damping: 24, mass: 0.4 })
-  return (
-    <motion.div
-      className="fixed inset-x-0 top-0 z-[60] h-[3px] origin-left bg-amber-400"
-      style={{ scaleX }}
-      aria-hidden
-    />
-  )
-}
+const API_BASE = '/api';
+
+const priceMap: Record<string, { envKey: string; price: number }> = {
+  essentiel: { envKey: 'VITE_STRIPE_PRICE_ESSENTIEL_ID', price: 39 },
+  complet: { envKey: 'VITE_STRIPE_PRICE_COMPLET_ID', price: 69 },
+  premium: { envKey: 'VITE_STRIPE_PRICE_PREMIUM_ID', price: 99 },
+};
 
 export default function Thematique() {
-  const { slug } = useParams()
-  const theme = getThematique(slug)
+  const { slug } = useParams<{ slug: string }>();
+  const { hasFormationAccess } = useAccess();
+
+  const theme = THEMES.find(t => t.id === slug);
+
+  if (!theme) {
+    return (
+      <div className="min-h-screen bg-night-950 flex items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-display font-bold text-ivory-50 mb-4">Thématique introuvable</h1>
+          <Link to="/formations">
+            <Button variant="outline" className="border-night-700 text-ivory-300">
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Retour aux formations
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const themeArticles = articles.filter(a => a.thematic === slug);
+  const themeAccent = theme.accent;
+
+  const handleBuyFormation = async (levelKey: string) => {
+    const priceInfo = priceMap[levelKey];
+    if (!priceInfo) {
+      toast.error('Niveau non trouvé');
+      return;
+    }
+
+    const priceId = import.meta.env[priceInfo.envKey];
+    if (!priceId) {
+      toast.error('Prix non configuré');
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE}/create-checkout-session`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          priceId,
+          mode: 'payment',
+          formationId: `${slug}-${levelKey}`
+        })
+      });
+
+      const data = await response.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        toast.error(data.error || 'Erreur lors de la création de la session');
+      }
+    } catch {
+      toast.error('Erreur de connexion');
+    }
+  };
 
   return (
-    <>
-      <ReadingProgress />
-      <HeroThematique key={theme.slug} theme={theme} />
-      <ObjectifsSection theme={theme} />
-      <ActualitesSection theme={theme} />
+    <div className="min-h-screen bg-night-950">
+      {/* Header */}
+      <div className="border-b border-night-800">
+        <div className="container-site px-6 py-6">
+          <Link 
+            to="/formations" 
+            className="inline-flex items-center gap-2 text-ivory-300 hover:text-amber-400 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Retour aux formations
+          </Link>
+        </div>
+      </div>
 
-      {/* Choisissez votre formule */}
-      <section id="formules" className="scroll-mt-24 bg-night-950 py-20 md:py-28">
-        <div className="container-site">
-          <div className="max-w-2xl">
-            <p className="label-mono" style={{ color: theme.accent }}>
-              [ 03 — Formules ]
-            </p>
-            <h2 className="mt-4 font-display text-[clamp(2rem,4vw,3.25rem)] font-bold tracking-[-0.02em] text-ivory-50">
-              Choisissez votre{' '}
-              <em className="font-semibold italic text-amber-400">formule</em>
-            </h2>
-            <p className="mt-3 leading-[1.65] text-ivory-300">
-              Quiz de 20 questions (seuil 12/20) et attestation PDF inclus dans les trois
-              niveaux. Accès immédiat après paiement.
-            </p>
-          </div>
-          <PricingGrid theme={theme} />
+      {/* Hero */}
+      <section className="container-site px-6 py-16">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="max-w-3xl"
+        >
+          <Badge className={`bg-${themeAccent}-400/10 text-${themeAccent}-400 border-${themeAccent}-400/20 mb-4`}>
+            {theme.shortName}
+          </Badge>
+          <h1 className="text-4xl md:text-5xl font-display font-bold text-ivory-50 mb-6">
+            {theme.title}
+          </h1>
+          <p className="text-lg text-ivory-300 mb-8">
+            {theme.longDescription}
+          </p>
+        </motion.div>
+      </section>
+
+      {/* Formations */}
+      <section className="container-site px-6 pb-16">
+        <h2 className="text-2xl font-display font-semibold text-ivory-50 mb-8">
+          Nos formations {theme.shortName}
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {LEVELS.map((level, index) => {
+            const formationKey = `${slug}-${level.key}`;
+            const hasAccess = hasFormationAccess(formationKey);
+            const priceInfo = priceMap[level.key];
+
+            return (
+              <motion.div
+                key={level.key}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: index * 0.1 }}
+              >
+                <Card className={`bg-night-900 border-night-700 h-full ${hasAccess ? 'border-green-400/30' : ''}`}>
+                  <CardHeader>
+                    <div className="flex items-center justify-between mb-2">
+                      <Badge className={`bg-${themeAccent}-400/10 text-${themeAccent}-400 border-${themeAccent}-400/20`}>
+                        {level.name}
+                      </Badge>
+                      {hasAccess && (
+                        <Badge className="bg-green-400/10 text-green-400 border-green-400/20">
+                          <Check className="w-3 h-3 mr-1" />
+                          Inclus
+                        </Badge>
+                      )}
+                    </div>
+                    <CardTitle className="text-ivory-50 text-xl">
+                      {theme.shortName} — {level.name}
+                    </CardTitle>
+                    <CardDescription className="text-ivory-500">
+                      {level.duration} de formation
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="space-y-2 mb-6">
+                      {level.features.map((feature, i) => (
+                        <li key={i} className="flex items-start gap-2 text-sm text-ivory-300">
+                          <Check className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                          {feature}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="flex items-center justify-between mb-4">
+                      <div>
+                        <span className="text-3xl font-display font-bold text-ivory-50">{priceInfo.price}€</span>
+                        <span className="text-ivory-500 text-sm ml-2">paiement unique</span>
+                      </div>
+                      <div className="flex items-center gap-1 text-ivory-500 text-sm">
+                        <Clock className="w-4 h-4" />
+                        {level.accessDays} jours d'accès
+                      </div>
+                    </div>
+                    {hasAccess ? (
+                      <Button className="w-full bg-green-400 hover:bg-green-500 text-night-950" disabled>
+                        <Check className="w-4 h-4 mr-2" />
+                        Formation achetée
+                      </Button>
+                    ) : (
+                      <Button 
+                        onClick={() => handleBuyFormation(level.key)}
+                        className="w-full bg-amber-400 hover:bg-amber-500 text-night-950"
+                      >
+                        Acheter la formation
+                      </Button>
+                    )}
+                  </CardContent>
+                </Card>
+              </motion.div>
+            );
+          })}
         </div>
       </section>
 
-      <AutresThematiques current={theme.slug} />
-    </>
-  )
+      {/* Articles */}
+      {themeArticles.length > 0 && (
+        <section className="container-site px-6 pb-16">
+          <h2 className="text-2xl font-display font-semibold text-ivory-50 mb-8">
+            Articles sur {theme.title}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {themeArticles.slice(0, 6).map((article, index) => (
+              <motion.div
+                key={article.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.5, delay: index * 0.1 }}
+              >
+                <Link to={`/ressources/${article.slug}`}>
+                  <Card className="bg-night-900 border-night-700 hover:border-amber-400/30 transition-all h-full group">
+                    <CardHeader>
+                      <div className="flex items-center gap-2 mb-2">
+                        {article.isPremium && (
+                          <Badge className="bg-amber-400/10 text-amber-400 border-amber-400/20">
+                            <Lock className="w-3 h-3 mr-1" />
+                            Premium
+                          </Badge>
+                        )}
+                      </div>
+                      <CardTitle className="text-ivory-50 text-lg group-hover:text-amber-400 transition-colors line-clamp-2">
+                        {article.title}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-ivory-500 text-sm line-clamp-3">
+                        {article.excerpt}
+                      </p>
+                    </CardContent>
+                  </Card>
+                </Link>
+              </motion.div>
+            ))}
+          </div>
+          {themeArticles.length > 6 && (
+            <div className="text-center mt-8">
+              <Link to="/ressources">
+                <Button variant="outline" className="border-night-700 text-ivory-300">
+                  Voir tous les articles
+                </Button>
+              </Link>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* CTA */}
+      <section className="container-site px-6 pb-16">
+        <Card className="bg-gradient-to-br from-amber-400/10 to-amber-400/5 border-amber-400/20">
+          <CardContent className="p-8 text-center">
+            <BookOpen className="w-12 h-12 text-amber-400 mx-auto mb-4" />
+            <h3 className="text-2xl font-display font-semibold text-ivory-50 mb-4">
+              Accès illimité à toutes les formations
+            </h3>
+            <p className="text-ivory-300 mb-6 max-w-2xl mx-auto">
+              Avec un abonnement à 29€/mois, accédez à toutes nos formations sur les 4 thématiques, 
+              obtenez vos attestations et progressez à votre rythme.
+            </p>
+            <Link to="/pricing">
+              <Button className="bg-amber-400 hover:bg-amber-500 text-night-950">
+                Voir les abonnements
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      </section>
+    </div>
+  );
 }

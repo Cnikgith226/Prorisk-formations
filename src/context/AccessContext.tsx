@@ -3,14 +3,19 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from '
 type AccessState = {
   subscription: 'monthly' | 'annual' | null
   purchasedFormations: string[]
+  pass24hExpiry: number | null // timestamp in ms
+  unlockedArticles: string[] // article slugs unlocked via pass 24h
 }
 
 type AccessContextType = {
   state: AccessState
   hasSubscription: () => boolean
   hasFormationAccess: (formationKey: string) => boolean
+  hasArticleAccess: (article: { thematic: string; isPremium: boolean }) => boolean
   grantFormationAccess: (formationKey: string) => void
   grantSubscription: (type: 'monthly' | 'annual') => void
+  grantPass24h: () => void
+  hasActivePass24h: () => boolean
   resetAccess: () => void
 }
 
@@ -19,6 +24,8 @@ const STORAGE_KEY = 'prorisk_access'
 const defaultState: AccessState = {
   subscription: null,
   purchasedFormations: [],
+  pass24hExpiry: null,
+  unlockedArticles: [],
 }
 
 const AccessContext = createContext<AccessContextType | null>(null)
@@ -31,6 +38,8 @@ function loadState(): AccessState {
     return {
       subscription: parsed.subscription ?? null,
       purchasedFormations: parsed.purchasedFormations ?? [],
+      pass24hExpiry: parsed.pass24hExpiry ?? null,
+      unlockedArticles: parsed.unlockedArticles ?? [],
     }
   } catch {
     return defaultState
@@ -59,6 +68,32 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     return state.purchasedFormations.includes(formationKey)
   }
 
+  const hasActivePass24h = () => {
+    if (!state.pass24hExpiry) return false
+    return Date.now() < state.pass24hExpiry
+  }
+
+  const hasArticleAccess = (article: { thematic: string; isPremium: boolean }) => {
+    // Free articles are always accessible
+    if (!article.isPremium) return true
+    
+    // Check subscription
+    if (state.subscription !== null) return true
+    
+    // Check formation purchase (same thematic)
+    const formationKeys = [
+      `${article.thematic}-essentiel`,
+      `${article.thematic}-complet`,
+      `${article.thematic}-premium`,
+    ]
+    if (formationKeys.some(key => state.purchasedFormations.includes(key))) return true
+    
+    // Check active pass 24h
+    if (hasActivePass24h()) return true
+    
+    return false
+  }
+
   const grantFormationAccess = (formationKey: string) => {
     setState((prev) => ({
       ...prev,
@@ -72,6 +107,11 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, subscription: type }))
   }
 
+  const grantPass24h = () => {
+    const expiry = Date.now() + 24 * 60 * 60 * 1000 // 24 hours from now
+    setState((prev) => ({ ...prev, pass24hExpiry: expiry }))
+  }
+
   const resetAccess = () => {
     setState(defaultState)
     localStorage.removeItem(STORAGE_KEY)
@@ -83,8 +123,11 @@ export function AccessProvider({ children }: { children: ReactNode }) {
         state,
         hasSubscription,
         hasFormationAccess,
+        hasArticleAccess,
         grantFormationAccess,
         grantSubscription,
+        grantPass24h,
+        hasActivePass24h,
         resetAccess,
       }}
     >

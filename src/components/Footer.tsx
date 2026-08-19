@@ -5,10 +5,10 @@ const COLUMNS = [
   {
     title: 'Formations',
     links: [
-      { to: '/thematique/risques-plomb', label: 'Risques Plomb' },
-      { to: '/thematique/risques-amiante', label: 'Risques Amiante' },
-      { to: '/thematique/silice-cristalline', label: 'Silice Cristalline' },
-      { to: '/thematique/curage-demolition', label: 'Curage & Démolition' },
+      { to: '/thematiques/plomb', label: 'Risques Plomb' },
+      { to: '/thematiques/amiante', label: 'Risques Amiante' },
+      { to: '/thematiques/silice', label: 'Silice Cristalline' },
+      { to: '/thematiques/curage', label: 'Curage & Démolition' },
     ],
   },
   {

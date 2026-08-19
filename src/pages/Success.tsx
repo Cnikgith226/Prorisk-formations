@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams, Link } from 'react-router';
 import { motion } from 'framer-motion';
-import { CheckCircle, ArrowRight, ExternalLink, BookOpen } from 'lucide-react';
+import { CheckCircle, ArrowRight, ExternalLink, BookOpen, Clock } from 'lucide-react';
 import { NAV_HEIGHT } from '@/components/Navbar';
 import { useAccess } from '@/context/AccessContext';
 import { LEVELS } from '@/pages/formations/data';
@@ -10,7 +10,9 @@ export default function Success() {
   const [searchParams] = useSearchParams();
   const sessionId = searchParams.get('session_id');
   const formationId = searchParams.get('formation');
-  const { grantFormation, grantAllAccess } = useAccess();
+  const pass24h = searchParams.get('pass24h') === 'true';
+  const articleSlug = searchParams.get('article');
+  const { grantFormation, grantAllAccess, grantPass24h } = useAccess();
   const [info, setInfo] = useState<{
     customerId: string;
     subscription: {
@@ -48,6 +50,9 @@ export default function Success() {
         if (data.subscription) {
           // Subscription = access to all formations
           grantAllAccess();
+        } else if (pass24h) {
+          // Pass 24h = grant 24h access
+          grantPass24h();
         } else if (formationId) {
           // One-time payment = access to specific formation
           grantFormation(formationId);
@@ -87,6 +92,7 @@ export default function Success() {
   };
 
   const isSubscription = info?.paymentType === 'subscription';
+  const isPass24h = pass24h;
   const purchasedFormation = formationId;
 
   return (
@@ -108,16 +114,36 @@ export default function Success() {
           </motion.div>
 
           <h1 className="font-display text-3xl font-bold text-ivory-50 md:text-4xl">
-            {isSubscription ? 'Merci pour votre souscription !' : 'Paiement confirmé !'}
+            {isSubscription ? 'Merci pour votre souscription !' : isPass24h ? 'Pass 24h activé !' : 'Paiement confirmé !'}
           </h1>
 
           <p className="mt-4 text-ivory-300">
             {isSubscription
               ? "Votre paiement a été confirmé. Vous avez maintenant accès à l'ensemble de nos formations."
-              : purchasedFormation
-                ? "Votre achat est confirmé. Vous avez maintenant accès à cette formation."
-                : "Votre paiement a été confirmé."}
+              : isPass24h
+                ? "Votre Pass 24h est activé. Vous avez accès à tous les articles premium pendant 24 heures."
+                : purchasedFormation
+                  ? "Votre achat est confirmé. Vous avez maintenant accès à cette formation."
+                  : "Votre paiement a été confirmé."}
           </p>
+
+          {isPass24h && (
+            <div className="mt-8 rounded-xl border border-amber-400/20 bg-amber-400/5 p-6 text-left">
+              <div className="flex items-center gap-3">
+                <Clock className="h-5 w-5 text-amber-400" />
+                <h2 className="label-mono text-amber-400">Pass 24h</h2>
+              </div>
+              <p className="mt-3 text-sm text-ivory-300">
+                Accès complet à tous les articles premium pendant 24 heures.
+              </p>
+              <Link
+                to="/ressources"
+                className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-amber-400 hover:text-amber-300"
+              >
+                Accéder aux articles <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          )}
 
           {!loading && isSubscription && info?.subscription && (
             <div className="mt-8 rounded-xl border border-night-700 bg-night-900/60 p-6 text-left">
