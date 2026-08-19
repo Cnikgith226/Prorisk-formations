@@ -1,7 +1,7 @@
 import { useParams, Link } from 'react-router';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Check, Clock, BookOpen, Lock } from 'lucide-react';
-import { THEMATIQUES } from '@/pages/formations/data';
+import { THEMATIQUES, LEVELS } from '@/pages/formations/data';
 import { articles } from '@/data/articles';
 import { useAccess } from '@/context/AccessContext';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,7 @@ export default function Thematique() {
   const { slug } = useParams<{ slug: string }>();
   const { hasFormationAccess } = useAccess();
 
-  const theme = THEMATIQUES.find(t => t.slug === slug);
+  const theme = THEMATIQUES.find(t => t.key === slug);
 
   if (!theme) {
     return (
@@ -39,7 +39,7 @@ export default function Thematique() {
     );
   }
 
-  const themeArticles = articles.filter(a => a.thematic === slug);
+  const themeArticles = articles.filter(a => a.thematic === theme.key);
   const themeAccent = theme.accent;
 
   const handleBuyFormation = async (levelKey: string) => {
@@ -101,13 +101,13 @@ export default function Thematique() {
           className="max-w-3xl"
         >
           <Badge className={`bg-${themeAccent}-400/10 text-${themeAccent}-400 border-${themeAccent}-400/20 mb-4`}>
-            {theme.shortName}
+            {theme.tab}
           </Badge>
           <h1 className="text-4xl md:text-5xl font-display font-bold text-ivory-50 mb-6">
             {theme.title}
           </h1>
           <p className="text-lg text-ivory-300 mb-8">
-            {theme.longDescription}
+            {theme.promesse}
           </p>
         </motion.div>
       </section>
@@ -115,7 +115,7 @@ export default function Thematique() {
       {/* Formations */}
       <section className="container-site px-6 pb-16">
         <h2 className="text-2xl font-display font-semibold text-ivory-50 mb-8">
-          Nos formations {theme.shortName}
+          Nos formations {theme.tab}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {LEVELS.map((level, index) => {
@@ -144,7 +144,7 @@ export default function Thematique() {
                       )}
                     </div>
                     <CardTitle className="text-ivory-50 text-xl">
-                      {theme.shortName} — {level.name}
+                      {theme.tab} — {level.name}
                     </CardTitle>
                     <CardDescription className="text-ivory-500">
                       {level.duration} de formation

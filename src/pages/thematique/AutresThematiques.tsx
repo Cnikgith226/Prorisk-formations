@@ -6,7 +6,7 @@ import { THEMATIQUES } from '@/pages/formations/data'
 const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1]
 
 export default function AutresThematiques({ current }: { current: string }) {
-  const autres = THEMATIQUES.filter((t) => t.slug !== current)
+  const autres = THEMATIQUES.filter((t) => t.key !== current)
 
   return (
     <section className="bg-night-900 py-20 md:py-24">
@@ -24,7 +24,7 @@ export default function AutresThematiques({ current }: { current: string }) {
         <div className="mt-8 grid gap-5 sm:grid-cols-3">
           {autres.map((t, i) => (
             <motion.div
-              key={t.slug}
+              key={t.key}
               initial={{ y: 40, opacity: 0 }}
               whileInView={{ y: 0, opacity: 1 }}
               viewport={{ once: true, margin: '-10% 0px' }}
@@ -32,7 +32,7 @@ export default function AutresThematiques({ current }: { current: string }) {
               whileHover={{ y: -6 }}
             >
               <Link
-                to={`/thematique/${t.slug}`}
+                to={`/thematiques/${t.key}`}
                 className="group flex h-full items-center gap-4 rounded-2xl border border-night-700 bg-night-800 p-4 transition-colors duration-300 hover:border-ivory-500/50"
               >
                 <img

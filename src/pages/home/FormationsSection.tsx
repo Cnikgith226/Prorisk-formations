@@ -4,6 +4,7 @@ import { ArrowRight, Check } from 'lucide-react'
 
 const THEMATIQUES = [
   {
+    key: 'plomb',
     slug: 'risques-plomb',
     tag: 'Plomb',
     title: 'Risques Plomb',
@@ -15,6 +16,7 @@ const THEMATIQUES = [
     ],
   },
   {
+    key: 'amiante',
     slug: 'risques-amiante',
     tag: 'Amiante',
     title: 'Risques Amiante',
@@ -26,6 +28,7 @@ const THEMATIQUES = [
     ],
   },
   {
+    key: 'silice',
     slug: 'silice-cristalline',
     tag: 'Silice',
     title: 'Silice Cristalline',
@@ -37,6 +40,7 @@ const THEMATIQUES = [
     ],
   },
   {
+    key: 'curage',
     slug: 'curage-demolition',
     tag: 'Curage',
     title: 'Curage & Démolition',
@@ -94,7 +98,7 @@ export default function FormationsSection() {
               transition={{ duration: 0.9, delay: i * 0.12, ease: EASE }}
             >
               <Link
-                to={`/thematique/${t.slug}`}
+                to={`/thematiques/${t.key}`}
                 className="group relative flex h-full flex-col overflow-hidden rounded-2xl bg-white shadow-[0_8px_30px_rgba(11,21,36,0.08)] transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_20px_60px_rgba(245,166,35,0.12)]"
               >
                 <div className="relative aspect-[16/10] overflow-hidden">

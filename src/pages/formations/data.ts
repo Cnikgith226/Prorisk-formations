@@ -33,6 +33,8 @@ export interface Actualite {
 }
 
 export interface Thematique {
+  /** Clé courte utilisée dans les URLs et les filtres (plomb, amiante, silice, curage) */
+  key: string
   slug: string
   /** Libellé court d'onglet */
   tab: string
@@ -79,6 +81,7 @@ export interface Formule {
 
 export const THEMATIQUES: Thematique[] = [
   {
+    key: 'plomb',
     slug: 'risques-plomb',
     tab: 'Plomb',
     title: 'Risques Plomb',
@@ -127,6 +130,7 @@ export const THEMATIQUES: Thematique[] = [
     ],
   },
   {
+    key: 'amiante',
     slug: 'risques-amiante',
     tab: 'Amiante',
     title: 'Risques Amiante',
@@ -174,6 +178,7 @@ export const THEMATIQUES: Thematique[] = [
     ],
   },
   {
+    key: 'silice',
     slug: 'silice-cristalline',
     tab: 'Silice',
     title: 'Silice Cristalline',
@@ -221,6 +226,7 @@ export const THEMATIQUES: Thematique[] = [
     ],
   },
   {
+    key: 'curage',
     slug: 'curage-demolition',
     tab: 'Curage',
     title: 'Curage & Démolition',

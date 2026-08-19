@@ -33,7 +33,7 @@ export default function ThemeHeader({ theme }: { theme: Thematique }) {
             {after}
           </h2>
           <Link
-            to={`/thematique/${theme.slug}`}
+            to={`/thematiques/${theme.key}`}
             className="group flex items-center gap-1.5 text-sm font-semibold text-ivory-300 transition-colors hover:text-amber-400"
           >
             Page détaillée
