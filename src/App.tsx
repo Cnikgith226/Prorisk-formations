@@ -2,6 +2,7 @@ import { Routes, Route, Navigate } from 'react-router'
 import Layout from '@/components/Layout'
 import { AuthProvider } from '@/context/AuthContext'
 import { AccessProvider } from '@/context/AccessContext'
+import { Toaster } from '@/components/ui/sonner'
 import AdminRoute from '@/components/admin/AdminRoute'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
 import AdminLayout from '@/pages/admin/AdminLayout'
@@ -70,6 +71,7 @@ export default function App() {
         </Route>
       </Routes>
       </AccessProvider>
+      <Toaster />
     </AuthProvider>
   )
 }
