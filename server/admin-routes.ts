@@ -369,9 +369,9 @@ adminRouter.get('/formations/:key/slides', async (req: AuthRequest, res: Respons
     if (dbSlides.length > 0) {
       const slides = dbSlides.map((s: any) => ({
         index: s.slide_index,
-        title: s.title,
-        content: s.content,
-        image_url: s.image_url,
+        title: s.title ?? '',
+        content: s.content ?? '',
+        image_url: s.image_url ?? null,
         is_custom: true,
       }))
       return res.json({ formation_key: key, slides })
@@ -381,9 +381,9 @@ adminRouter.get('/formations/:key/slides', async (req: AuthRequest, res: Respons
     const defaultSlides = DEFAULT_SLIDES[key] || []
     const slides = defaultSlides.map((s, index) => ({
       index,
-      title: s.title,
-      content: s.content,
-      image_url: s.image_url,
+      title: s.title ?? '',
+      content: s.content ?? '',
+      image_url: s.image_url ?? null,
       is_custom: false,
     }))
 
@@ -428,7 +428,13 @@ adminRouter.put('/formations/:key/slides/:index', async (req: AuthRequest, res: 
       [key, slideIndex]
     )
 
-    res.json({ ...slide, is_custom: true })
+    res.json({
+      index: slide.slide_index,
+      title: slide.title ?? '',
+      content: slide.content ?? '',
+      image_url: slide.image_url ?? null,
+      is_custom: true,
+    })
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erreur serveur'
     console.error('[admin] upsert slide error:', message)
@@ -1050,9 +1056,9 @@ publicRouter.get('/formations/:key/slides', async (req: any, res: Response) => {
     if (dbSlides.length > 0) {
       const slides = dbSlides.map((s: any) => ({
         index: s.slide_index,
-        title: s.title,
-        content: s.content,
-        image_url: s.image_url,
+        title: s.title ?? '',
+        content: s.content ?? '',
+        image_url: s.image_url ?? null,
         is_custom: true,
       }))
       return res.json({ formation_key: key, formation: formation, slides })
@@ -1062,9 +1068,9 @@ publicRouter.get('/formations/:key/slides', async (req: any, res: Response) => {
     const defaultSlides = DEFAULT_SLIDES[key] || []
     const slides = defaultSlides.map((s, index) => ({
       index,
-      title: s.title,
-      content: s.content,
-      image_url: s.image_url,
+      title: s.title ?? '',
+      content: s.content ?? '',
+      image_url: s.image_url ?? null,
       is_custom: false,
     }))
 

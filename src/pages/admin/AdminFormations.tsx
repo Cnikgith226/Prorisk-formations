@@ -109,9 +109,9 @@ export default function AdminFormations() {
   // Ouvrir le dialog d'édition
   const openEditDialog = (slide: FormationSlide) => {
     setEditingSlide(slide)
-    setEditTitle(slide.title)
-    setEditContent(slide.content)
-    setEditImageUrl(slide.image_url || '')
+    setEditTitle(slide.title ?? '')
+    setEditContent(slide.content ?? '')
+    setEditImageUrl(slide.image_url ?? '')
     setShowPreview(false)
   }
 
