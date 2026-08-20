@@ -13,6 +13,7 @@ import mailRouter from './mail-routes.js';
 import authRouter from './auth-routes.js';
 import accessRouter from './access-routes.js';
 import { initDB } from './db.js';
+import { verifyToken } from './middleware/auth.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -34,9 +35,9 @@ app.use('/api/auth', authRouter);
 // Access routes
 app.use('/api', accessRouter);
 
-// Stripe routes
-app.post('/api/create-checkout-session', createCheckoutSession);
-app.post('/api/create-portal-session', createPortalSession);
+// Stripe routes (require authentication)
+app.post('/api/create-checkout-session', verifyToken, createCheckoutSession);
+app.post('/api/create-portal-session', verifyToken, createPortalSession);
 app.get('/api/subscription', getSubscription);
 
 // Mail & newsletter routes

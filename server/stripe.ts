@@ -32,6 +32,12 @@ export const createCheckoutSession = async (req: AuthRequest, res: Response) => 
       accessDays?: string;
     };
 
+    // Require authentication
+    if (!req.userId) {
+      res.status(401).json({ error: 'Authentication required' });
+      return;
+    }
+
     if (!priceId) {
       res.status(400).json({ error: 'priceId is required' });
       return;
@@ -50,7 +56,7 @@ export const createCheckoutSession = async (req: AuthRequest, res: Response) => 
 
     // Build metadata with user_id
     const metadata: Record<string, string> = {
-      user_id: req.userId || '',
+      user_id: req.userId,
       type,
       item_key: itemKey,
     };
@@ -119,6 +125,12 @@ export const createCheckoutSession = async (req: AuthRequest, res: Response) => 
 
 export const createPortalSession = async (req: AuthRequest, res: Response) => {
   try {
+    // Require authentication
+    if (!req.userId) {
+      res.status(401).json({ error: 'Authentication required' });
+      return;
+    }
+
     const stripe = getStripe();
     const { customerId } = req.body as { customerId?: string };
 
