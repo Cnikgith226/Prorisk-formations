@@ -101,8 +101,13 @@ export function AccessProvider({ children }: { children: ReactNode }) {
   const hasSubscription = () => state.subscription !== null
 
   const hasFormationAccess = (formationKey: string) => {
+    // Abonnement actif → accès à tout
     if (state.subscription !== null) return true
-    return state.purchasedFormations.includes(formationKey)
+    // Formation achetée à l'unité
+    if (state.purchasedFormations.includes(formationKey)) return true
+    // Pass 24h actif → accès à tout
+    if (hasActivePass24h()) return true
+    return false
   }
 
   const hasActivePass24h = () => {
