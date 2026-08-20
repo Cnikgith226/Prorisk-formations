@@ -235,3 +235,111 @@ export function resetFormationSlides(key: string): Promise<{ success: boolean; m
     method: 'POST',
   })
 }
+
+// ---------------------------------------------------------------------------
+// Articles
+// ---------------------------------------------------------------------------
+
+export interface AdminArticle {
+  id: string
+  slug: string
+  title: string
+  excerpt: string
+  content: string
+  image_url: string | null
+  category: string | null
+  tags: string[] | null
+  is_premium: boolean
+  reading_time: number
+  published: boolean
+  created_at: string
+  updated_at: string
+}
+
+/** Récupère tous les articles (admin) */
+export function getArticles(): Promise<AdminArticle[]> {
+  return apiFetch('/admin/articles')
+}
+
+/** Crée un nouvel article */
+export function createArticle(data: {
+  slug: string
+  title: string
+  excerpt?: string
+  content?: string
+  image_url?: string
+  category?: string
+  tags?: string[]
+  is_premium?: boolean
+  reading_time?: number
+  published?: boolean
+}): Promise<AdminArticle> {
+  return apiFetch('/admin/articles', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+/** Met à jour un article */
+export function updateArticle(id: string, data: Partial<Omit<AdminArticle, 'id' | 'created_at'>>): Promise<AdminArticle> {
+  return apiFetch(`/admin/articles/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  })
+}
+
+/** Supprime un article */
+export function deleteArticle(id: string): Promise<{ success: boolean }> {
+  return apiFetch(`/admin/articles/${id}`, { method: 'DELETE' })
+}
+
+// ---------------------------------------------------------------------------
+// Articles publics (site)
+// ---------------------------------------------------------------------------
+
+export interface PublicArticle {
+  id: string
+  slug: string
+  title: string
+  excerpt: string
+  image_url: string | null
+  category: string | null
+  tags: string[] | null
+  is_premium: boolean
+  reading_time: number
+  created_at: string
+}
+
+export interface PublicArticleDetail extends PublicArticle {
+  content: string
+}
+
+export interface PublicArticlesResponse {
+  articles: PublicArticle[]
+  total: number
+  page: number
+  totalPages: number
+}
+
+/** Récupère les articles publics (paginé, filtrable) */
+export function getPublicArticles(params?: {
+  page?: number
+  limit?: number
+  category?: string
+  search?: string
+  premium?: 'true' | 'false'
+}): Promise<PublicArticlesResponse> {
+  const query = new URLSearchParams()
+  if (params?.page) query.set('page', String(params.page))
+  if (params?.limit) query.set('limit', String(params.limit))
+  if (params?.category) query.set('category', params.category)
+  if (params?.search) query.set('search', params.search)
+  if (params?.premium) query.set('premium', params.premium)
+  const qs = query.toString()
+  return apiFetch(`/articles${qs ? `?${qs}` : ''}`)
+}
+
+/** Récupère un article public par son slug */
+export function getPublicArticle(slug: string): Promise<PublicArticleDetail> {
+  return apiFetch(`/articles/${slug}`)
+}

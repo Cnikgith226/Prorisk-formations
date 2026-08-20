@@ -1,17 +1,86 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
 import { Search, Filter, Calendar, Eye, Lock, ArrowRight } from 'lucide-react';
-import { articles, ARTICLE_CATEGORIES, ARTICLE_THEMATICS, type ArticleCategory, type FormationThematic } from '@/data/articles';
+import { articles as fallbackArticles, ARTICLE_CATEGORIES, ARTICLE_THEMATICS, type ArticleCategory, type FormationThematic } from '@/data/articles';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import { getPublicArticles, type PublicArticle } from '@/lib/admin-api';
+
+// Type unifié pour afficher les articles (API ou fallback)
+interface DisplayArticle {
+  id: string | number;
+  slug: string;
+  title: string;
+  excerpt: string;
+  content?: string;
+  image_url: string | null;
+  category: string;
+  thematic?: string;
+  isPremium: boolean;
+  isPublished: boolean;
+  publishedAt: string;
+  views?: number;
+  readingTime?: number;
+}
+
+// Convertir un article API en format d'affichage
+function apiToDisplay(a: PublicArticle): DisplayArticle {
+  return {
+    id: a.id,
+    slug: a.slug,
+    title: a.title,
+    excerpt: a.excerpt,
+    image_url: a.image_url,
+    category: a.category || 'reglementation',
+    isPremium: a.is_premium,
+    isPublished: true,
+    publishedAt: a.created_at,
+    readingTime: a.reading_time,
+  };
+}
+
+// Convertir un article TS fallback en format d'affichage
+function tsToDisplay(a: typeof fallbackArticles[0]): DisplayArticle {
+  return {
+    id: a.id,
+    slug: a.slug,
+    title: a.title,
+    excerpt: a.excerpt,
+    content: a.content,
+    image_url: a.coverImageUrl || null,
+    category: a.category,
+    thematic: a.thematic,
+    isPremium: a.isPremium,
+    isPublished: a.isPublished,
+    publishedAt: a.publishedAt,
+    views: a.views,
+  };
+}
 
 export default function Ressources() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<ArticleCategory | 'all'>('all');
   const [selectedThematic, setSelectedThematic] = useState<FormationThematic | 'all'>('all');
+  const [articles, setArticles] = useState<DisplayArticle[]>(() => fallbackArticles.map(tsToDisplay));
+
+  // Charger les articles depuis l'API au montage
+  useEffect(() => {
+    async function loadFromApi() {
+      try {
+        const res = await getPublicArticles({ limit: 100 });
+        if (res.articles && res.articles.length > 0) {
+          setArticles(res.articles.map(apiToDisplay));
+        }
+        // Si l'API retourne 0 articles, on garde le fallback
+      } catch {
+        // En cas d'erreur API, on garde le fallback TS
+      }
+    }
+    loadFromApi();
+  }, []);
 
   const filteredArticles = useMemo(() => {
     return articles
@@ -31,20 +100,20 @@ export default function Ressources() {
           return false;
         }
         // Thematic filter
-        if (selectedThematic !== 'all' && article.thematic !== selectedThematic) {
+        if (selectedThematic !== 'all' && article.thematic && article.thematic !== selectedThematic) {
           return false;
         }
         return true;
       })
       .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
-  }, [searchQuery, selectedCategory, selectedThematic]);
+  }, [articles, searchQuery, selectedCategory, selectedThematic]);
 
   const topArticles = useMemo(() => {
     return [...articles]
       .filter(a => a.isPublished)
-      .sort((a, b) => b.views - a.views)
+      .sort((a, b) => (b.views || 0) - (a.views || 0))
       .slice(0, 5);
-  }, []);
+  }, [articles]);
 
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString('fr-FR', {
@@ -164,7 +233,7 @@ export default function Ressources() {
                           {getCategoryLabel(article.category)}
                         </Badge>
                         <Badge className="bg-night-800 text-ivory-300 border-night-700 text-xs">
-                          {getThematicLabel(article.thematic)}
+                          {getThematicLabel(article.thematic || 'plomb')}
                         </Badge>
                         {article.isPremium && (
                           <Badge className="bg-amber-400/10 text-amber-400 border-amber-400/20 text-xs">

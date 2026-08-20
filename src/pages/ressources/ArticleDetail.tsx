@@ -2,7 +2,7 @@ import { useParams, Link, useNavigate } from 'react-router';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Calendar, Eye, Lock, Copy, Linkedin, Twitter, Shield, Check, ExternalLink } from 'lucide-react';
-import { articles, ARTICLE_CATEGORIES, ARTICLE_THEMATICS } from '@/data/articles';
+import { articles as fallbackArticles, ARTICLE_CATEGORIES, ARTICLE_THEMATICS, type Article } from '@/data/articles';
 import { useAccess } from '@/context/AccessContext';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -10,8 +10,61 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { toast } from 'sonner';
 import { STRIPE_PRICE_IDS } from '@/config/stripe';
+import { getPublicArticle, type PublicArticleDetail } from '@/lib/admin-api';
 
 const API_BASE = '/api';
+
+// Type unifié pour l'article affiché
+interface DisplayArticle {
+  id: string | number;
+  slug: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  image_url: string | null;
+  category: string;
+  thematic?: string;
+  isPremium: boolean;
+  isPublished: boolean;
+  publishedAt: string;
+  views?: number;
+  sources?: { label: string; url: string }[];
+}
+
+// Convertir un article API en format d'affichage
+function apiToDisplay(a: PublicArticleDetail): DisplayArticle {
+  return {
+    id: a.id,
+    slug: a.slug,
+    title: a.title,
+    excerpt: a.excerpt,
+    content: a.content,
+    image_url: a.image_url,
+    category: a.category || 'reglementation',
+    isPremium: a.is_premium,
+    isPublished: true,
+    publishedAt: a.created_at,
+  };
+}
+
+// Convertir un article TS fallback en format d'affichage
+function tsToDisplay(a: Article): DisplayArticle {
+  return {
+    id: a.id,
+    slug: a.slug,
+    title: a.title,
+    excerpt: a.excerpt,
+    content: a.content,
+    image_url: a.coverImageUrl || null,
+    category: a.category,
+    thematic: a.thematic,
+    isPremium: a.isPremium,
+    isPublished: a.isPublished,
+    publishedAt: a.publishedAt,
+    views: a.views,
+    sources: a.sources,
+  };
+}
 
 export default function ArticleDetail() {
   const { slug } = useParams<{ slug: string }>();
@@ -20,11 +73,30 @@ export default function ArticleDetail() {
   const navigate = useNavigate();
   const [isCopied, setIsCopied] = useState(false);
   const [viewIncremented, setViewIncremented] = useState(false);
+  const [article, setArticle] = useState<DisplayArticle | null>(() => {
+    const fallback = fallbackArticles.find(a => a.slug === slug);
+    return fallback ? tsToDisplay(fallback) : null;
+  });
 
-  const article = articles.find(a => a.slug === slug);
+  // Charger l'article depuis l'API
+  useEffect(() => {
+    async function loadFromApi() {
+      if (!slug) return;
+      try {
+        const apiArticle = await getPublicArticle(slug);
+        if (apiArticle) {
+          setArticle(apiToDisplay(apiArticle));
+        }
+        // Si l'API ne retourne rien, on garde le fallback
+      } catch {
+        // En cas d'erreur API, on garde le fallback TS
+      }
+    }
+    loadFromApi();
+  }, [slug]);
 
   useEffect(() => {
-    if (article && !viewIncremented && hasArticleAccess(article)) {
+    if (article && !viewIncremented && hasArticleAccess({ thematic: article.thematic || '', isPremium: article.isPremium })) {
       // Increment view count (in production, this would be an API call)
       setViewIncremented(true);
     }
@@ -97,7 +169,7 @@ export default function ArticleDetail() {
     );
   }
 
-  const hasAccess = hasArticleAccess(article);
+  const hasAccess = hasArticleAccess({ thematic: article.thematic || '', isPremium: article.isPremium });
   const getCategoryLabel = (key: string) => ARTICLE_CATEGORIES.find(c => c.key === key)?.label || key;
   const getThematicLabel = (key: string) => ARTICLE_THEMATICS.find(t => t.key === key)?.label || key;
 
@@ -147,7 +219,7 @@ export default function ArticleDetail() {
         body: JSON.stringify({
           priceId,
           mode: 'payment',
-          formationId: `${article.thematic}-essentiel`
+          formationId: `${article.thematic || 'plomb'}-essentiel`
         })
       });
 
@@ -181,7 +253,7 @@ export default function ArticleDetail() {
           priceId,
           mode: 'payment',
           passType: 'pass24h',
-          thematic: article.thematic
+          thematic: article.thematic || 'plomb'
         })
       });
 
@@ -241,7 +313,7 @@ export default function ArticleDetail() {
               </CardHeader>
               <CardContent className="text-center">
                 <p className="text-ivory-300 text-sm mb-2">
-                  Formation Essentiel {getThematicLabel(article.thematic)}
+                  Formation Essentiel {getThematicLabel(article.thematic || 'plomb')}
                 </p>
                 <p className="text-2xl font-display font-bold text-ivory-50 mb-4">39€</p>
                 <Button 
@@ -328,7 +400,7 @@ export default function ArticleDetail() {
                 {getCategoryLabel(article.category)}
               </Badge>
               <Badge className="bg-night-800 text-ivory-300 border-night-700">
-                {getThematicLabel(article.thematic)}
+                {getThematicLabel(article.thematic || 'plomb')}
               </Badge>
               {article.isPremium && (
                 <Badge className="bg-amber-400/10 text-amber-400 border-amber-400/20">
@@ -399,14 +471,14 @@ export default function ArticleDetail() {
           </motion.div>
 
           {/* Sources */}
-          {article.sources.length > 0 && (
+          {(article.sources?.length ?? 0) > 0 && (
             <div className="mt-12 p-6 bg-night-900 border border-night-700 rounded-2xl">
               <h3 className="text-lg font-display font-semibold text-ivory-50 mb-4 flex items-center gap-2">
                 <Shield className="w-5 h-5 text-amber-400" />
                 Sources
               </h3>
               <ul className="space-y-2">
-                {article.sources.map((source, index) => (
+                {(article.sources || []).map((source, index) => (
                   <li key={index}>
                     <a 
                       href={source.url}
@@ -430,12 +502,12 @@ export default function ArticleDetail() {
             </h3>
             <p className="text-ivory-300 mb-4">
               Cet article vous intéresse ? Découvrez nos formations sur la thématique{' '}
-              <span className="text-amber-400 font-medium">{getThematicLabel(article.thematic)}</span>
+              <span className="text-amber-400 font-medium">{getThematicLabel(article.thematic || 'plomb')}</span>
               {' '}pour approfondir vos connaissances et obtenir une attestation reconnue.
             </p>
-            <Link to={`/thematiques/${article.thematic}`}>
+            <Link to={`/thematiques/${article.thematic || 'plomb'}`}>
               <Button className="bg-amber-400 hover:bg-amber-500 text-night-950">
-                Voir les formations {getThematicLabel(article.thematic)}
+                Voir les formations {getThematicLabel(article.thematic || 'plomb')}
               </Button>
             </Link>
           </div>

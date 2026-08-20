@@ -14,6 +14,7 @@ import authRouter from './auth-routes.js';
 import accessRouter from './access-routes.js';
 import { adminRouter, publicRouter } from './admin-routes.js';
 import { initDB } from './db.js';
+import { migrateArticles } from './migrate-articles.js';
 import { verifyToken } from './middleware/auth.js';
 
 const app = express();
@@ -61,6 +62,12 @@ async function start() {
   try {
     await initDB();
     console.log('[db] initialized');
+
+    // Migration des articles depuis le data TS
+    const migrated = await migrateArticles();
+    if (migrated > 0) {
+      console.log(`[migration] ${migrated} article(s) migré(s) vers la BDD`);
+    }
   } catch (err: any) {
     console.error('[db] init error:', err.message);
   }
