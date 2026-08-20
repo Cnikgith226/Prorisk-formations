@@ -58,7 +58,7 @@ export const createCheckoutSession = async (req: Request, res: Response) => {
       payment_method_types: ['card'],
       line_items: [{ price: priceId, quantity: 1 }],
       success_url: successUrl,
-      cancel_url: `${origin}/cancel`,
+      cancel_url: `${origin}/tarifs`,
       allow_promotion_codes: true,
       metadata,
     });
