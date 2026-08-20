@@ -282,12 +282,25 @@ export const handleWebhook = async (req: Request, res: Response) => {
   const sig = req.headers['stripe-signature'] as string;
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
+  console.log(`[stripe] webhook received: type=${req.headers['stripe-event-type'] || 'unknown'}`);
+
+  // Parse the raw body (express.raw returns a Buffer)
+  let rawBody: string;
+  if (Buffer.isBuffer(req.body)) {
+    rawBody = req.body.toString('utf8');
+  } else if (typeof req.body === 'string') {
+    rawBody = req.body;
+  } else {
+    rawBody = JSON.stringify(req.body);
+  }
+
   // If no webhook secret, skip verification (dev mode)
   let event: Stripe.Event;
   if (webhookSecret) {
     try {
       const stripe = getStripe();
-      event = stripe.webhooks.constructEvent(req.body, sig, webhookSecret);
+      event = stripe.webhooks.constructEvent(rawBody, sig, webhookSecret);
+      console.log(`[stripe] webhook signature verified: ${event.type}`);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Unknown error';
       console.error('[stripe] Webhook signature verification failed:', message);
@@ -295,156 +308,192 @@ export const handleWebhook = async (req: Request, res: Response) => {
       return;
     }
   } else {
-    event = req.body as Stripe.Event;
+    try {
+      event = JSON.parse(rawBody) as Stripe.Event;
+      console.log(`[stripe] webhook (dev mode, no signature check): ${event.type}`);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      console.error('[stripe] Failed to parse webhook body:', message);
+      res.status(400).json({ error: `Parse Error: ${message}` });
+      return;
+    }
   }
 
-  switch (event.type) {
-    case 'checkout.session.completed': {
-      const session = event.data.object as Stripe.Checkout.Session;
-      console.log(`[stripe] checkout.session.completed: ${session.id}`);
-      appendStripeEvent({ type: event.type, sessionId: session.id, customer: session.customer });
+  try {
+    switch (event.type) {
+      case 'checkout.session.completed': {
+        const session = event.data.object as Stripe.Checkout.Session;
+        console.log(`[stripe] checkout.session.completed: ${session.id}`);
+        appendStripeEvent({ type: event.type, sessionId: session.id, customer: session.customer });
 
-      const meta = session.metadata || {};
-      const userId = meta.user_id;
-      const type = meta.type as 'formation' | 'subscription' | 'pass24h' | undefined;
-      const itemKey = meta.item_key || meta.formationId || '';
-      const customerEmail = session.customer_details?.email || session.customer_email || '';
-      const baseUrl = process.env.APP_BASE_URL || process.env.APP_ORIGIN || 'http://localhost:5000';
+        const meta = session.metadata || {};
+        const userId = meta.user_id;
+        const type = meta.type as 'formation' | 'subscription' | 'pass24h' | undefined;
+        const itemKey = meta.item_key || meta.formation_key || meta.formationId || '';
+        const customerEmail = session.customer_details?.email || session.customer_email || '';
+        const baseUrl = process.env.APP_BASE_URL || process.env.APP_ORIGIN || 'http://localhost:5000';
 
-      // Calculate expires_at
-      let expiresAt: Date | null = null;
-      const now = new Date();
-      if (type === 'subscription') {
-        const isAnnual = meta.priceId === process.env.STRIPE_PRICE_ANNUAL_ID || itemKey.includes('annual');
-        expiresAt = new Date(now);
-        expiresAt.setFullYear(expiresAt.getFullYear() + (isAnnual ? 1 : 0));
-        expiresAt.setMonth(expiresAt.getMonth() + (isAnnual ? 0 : 1));
-      } else if (type === 'pass24h') {
-        expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-      } else if (type === 'formation') {
-        expiresAt = new Date(now);
-        expiresAt.setFullYear(expiresAt.getFullYear() + 1);
-      }
+        if (!userId || !itemKey) {
+          console.error(`[stripe] webhook missing userId or itemKey: userId=${userId}, itemKey=${itemKey}`);
+          res.status(500).json({ error: 'Missing userId or itemKey in metadata' });
+          return;
+        }
 
-      // Record purchase in DB (idempotent: check if already exists)
-      if (userId && itemKey) {
-        try {
-          const existing = await queryOne<any>(
-            'SELECT id FROM purchases WHERE stripe_session_id = ?',
-            [session.id]
-          );
-
-          if (!existing) {
-            const purchaseId = uuidv4();
-            await query(
-              `INSERT INTO purchases (id, user_id, type, item_key, stripe_session_id, amount, status, completed_at, expires_at)
-               VALUES (?, ?, ?, ?, ?, ?, 'completed', NOW(), ?)`,
-              [purchaseId, userId, type || 'formation', itemKey, session.id, session.amount_total || 0, expiresAt]
-            );
-            console.log(`[stripe] purchase recorded: user=${userId}, type=${type}, item=${itemKey}`);
-
-            // Stocker stripe_subscription_id pour les abonnements (permet les webhooks renewal/cancel)
-            if (session.mode === 'subscription' && session.subscription) {
-              const subId = typeof session.subscription === 'string' ? session.subscription : '';
-              if (subId) {
-                await query('UPDATE purchases SET stripe_subscription_id = ? WHERE id = ?', [subId, purchaseId]);
-
-                // Utiliser current_period_end de Stripe pour une expiration plus précise
-                try {
-                  const sub = await stripe.subscriptions.retrieve(subId);
-                  const periodEnd = new Date(sub.current_period_end * 1000);
-                  await query('UPDATE purchases SET expires_at = ? WHERE id = ?', [periodEnd, purchaseId]);
-                  console.log(`[stripe] subscription linked: ${subId}, expires_at=${periodEnd.toISOString()}`);
-                } catch (err: any) {
-                  console.error('[stripe] failed to retrieve subscription for expires_at:', err.message);
-                }
-              }
-            }
+        // Calculate expires_at based on type and level
+        let expiresAt: Date | null = null;
+        const now = new Date();
+        if (type === 'subscription') {
+          const isAnnual = meta.priceId === process.env.STRIPE_PRICE_ANNUAL_ID || itemKey.includes('annual');
+          expiresAt = new Date(now);
+          if (isAnnual) {
+            expiresAt.setFullYear(expiresAt.getFullYear() + 1);
           } else {
-            console.log(`[stripe] purchase already exists for session ${session.id}, skipping`);
+            expiresAt.setMonth(expiresAt.getMonth() + 1);
           }
-        } catch (err: any) {
-          console.error('[stripe] failed to record purchase:', err.message);
+        } else if (type === 'pass24h') {
+          expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+        } else if (type === 'formation') {
+          // Duration based on level
+          const level = meta.level || meta.niveau || 'essentiel';
+          let days = 10;
+          if (level === 'complet') days = 20;
+          else if (level === 'premium') days = 30;
+          expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
         }
-      }
 
-      // Save customer ID to user
-      if (session.customer && userId) {
-        const custId = typeof session.customer === 'string' ? session.customer : '';
-        if (custId) {
-          await query('UPDATE users SET stripe_customer_id = ? WHERE id = ? AND stripe_customer_id IS NULL', [custId, userId]);
-        }
-      }
-
-      // Send emails
-      if (session.mode === 'payment' && customerEmail) {
-        const formationName = meta.formationId || 'Formation ProRisk';
-        sendMail(customerEmail, purchaseFormationSubject(formationName), purchaseFormationHtml({
-          formationName,
-          thematic: meta.thematic || '',
-          level: meta.level || '',
-          duration: meta.duration || '',
-          price: meta.price || '',
-          startDate: now.toLocaleDateString('fr-FR'),
-          endDate: meta.accessDays ? new Date(now.getTime() + parseInt(meta.accessDays) * 86400000).toLocaleDateString('fr-FR') : '',
-          formationUrl: `${baseUrl}/formations`,
-        })).catch((err) => console.error('[stripe] purchase email error:', err));
-      }
-
-      if (session.mode === 'subscription' && customerEmail) {
-        const isAnnual = itemKey.includes('annual') || meta.priceId === process.env.STRIPE_PRICE_ANNUAL_ID;
-        const plan = isAnnual ? 'Annuel 290€/an' : 'Mensuel 29€/mois';
-        const amount = isAnnual ? '290 €' : '29 €';
-        sendMail(customerEmail, subscriptionSubject, subscriptionHtml({
-          plan,
-          amount,
-          startDate: now.toLocaleDateString('fr-FR'),
-          nextRenewalDate: expiresAt ? expiresAt.toLocaleDateString('fr-FR') : '',
-          accountUrl: `${baseUrl}/dashboard`,
-        })).catch((err) => console.error('[stripe] subscription email error:', err));
-      }
-      break;
-    }
-    case 'customer.subscription.updated': {
-      const subscription = event.data.object as Stripe.Subscription;
-      console.log(`[stripe] subscription.updated: ${subscription.id}`);
-      appendStripeEvent({ type: event.type, subscriptionId: subscription.id, status: subscription.status });
-
-      // Update expires_at based on current_period_end
-      try {
-        const purchase = await queryOne<any>(
-          'SELECT id FROM purchases WHERE stripe_subscription_id = ?',
-          [subscription.id]
+        // UPSERT purchase (idempotent on stripe_session_id)
+        const existing = await queryOne<any>(
+          'SELECT id FROM purchases WHERE stripe_session_id = ?',
+          [session.id]
         );
-        if (purchase) {
-          const newExpiry = new Date(subscription.current_period_end * 1000);
-          await query('UPDATE purchases SET expires_at = ? WHERE stripe_subscription_id = ?', [newExpiry, subscription.id]);
-        }
-      } catch (err: any) {
-        console.error('[stripe] subscription update error:', err.message);
-      }
-      break;
-    }
-    case 'customer.subscription.deleted': {
-      const subscription = event.data.object as Stripe.Subscription;
-      console.log(`[stripe] subscription.deleted: ${subscription.id}`);
-      appendStripeEvent({ type: event.type, subscriptionId: subscription.id });
 
-      try {
-        // Marquer comme annulé et expiré immédiatement
+        const purchaseId = existing?.id || uuidv4();
+        const amount = (session.amount_total || 0) / 100; // Convert cents to euros
+        const stripeSubscriptionId = session.mode === 'subscription' && session.subscription
+          ? (typeof session.subscription === 'string' ? session.subscription : null)
+          : null;
+
+        if (existing) {
+          await query(
+            `UPDATE purchases SET status = 'completed', completed_at = NOW(), expires_at = ?, amount = ?, stripe_subscription_id = ?
+             WHERE id = ?`,
+            [expiresAt, amount, stripeSubscriptionId, purchaseId]
+          );
+          console.log(`[stripe] purchase updated: id=${purchaseId}, user=${userId}, type=${type}, item=${itemKey}`);
+        } else {
+          await query(
+            `INSERT INTO purchases (id, user_id, type, item_key, stripe_session_id, stripe_subscription_id, amount, status, completed_at, expires_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'completed', NOW(), ?)`,
+            [purchaseId, userId, type || 'formation', itemKey, session.id, stripeSubscriptionId, amount, expiresAt]
+          );
+          console.log(`[stripe] purchase recorded: id=${purchaseId}, user=${userId}, type=${type}, item=${itemKey}`);
+        }
+
+        // For subscriptions, update users.expires_at with the MAX of existing and new
+        if (type === 'subscription' && expiresAt) {
+          await query(
+            'UPDATE users SET expires_at = GREATEST(COALESCE(expires_at, ?), ?) WHERE id = ?',
+            [expiresAt, expiresAt, userId]
+          );
+        }
+
+        // Save customer ID to user
+        if (session.customer && userId) {
+          const custId = typeof session.customer === 'string' ? session.customer : '';
+          if (custId) {
+            await query('UPDATE users SET stripe_customer_id = ? WHERE id = ? AND stripe_customer_id IS NULL', [custId, userId]);
+          }
+        }
+
+        // Send emails
+        if (session.mode === 'payment' && customerEmail) {
+          const formationName = meta.formationId || meta.item_key || 'Formation ProRisk';
+          sendMail(customerEmail, purchaseFormationSubject(formationName), purchaseFormationHtml({
+            formationName,
+            thematic: meta.thematic || '',
+            level: meta.level || '',
+            duration: meta.duration || '',
+            price: meta.price || '',
+            startDate: now.toLocaleDateString('fr-FR'),
+            endDate: expiresAt ? expiresAt.toLocaleDateString('fr-FR') : '',
+            formationUrl: `${baseUrl}/formations`,
+          })).catch((err) => console.error('[stripe] purchase email error:', err));
+        }
+
+        if (session.mode === 'subscription' && customerEmail) {
+          const isAnnual = itemKey.includes('annual') || meta.priceId === process.env.STRIPE_PRICE_ANNUAL_ID;
+          const plan = isAnnual ? 'Annuel 290€/an' : 'Mensuel 29€/mois';
+          const amountStr = isAnnual ? '290 €' : '29 €';
+          sendMail(customerEmail, subscriptionSubject, subscriptionHtml({
+            plan,
+            amount: amountStr,
+            startDate: now.toLocaleDateString('fr-FR'),
+            nextRenewalDate: expiresAt ? expiresAt.toLocaleDateString('fr-FR') : '',
+            accountUrl: `${baseUrl}/dashboard`,
+          })).catch((err) => console.error('[stripe] subscription email error:', err));
+        }
+
+        res.json({
+          received: true,
+          processed: true,
+          type,
+          user_id: userId,
+          item_key: itemKey,
+          purchase_id: purchaseId,
+        });
+        break;
+      }
+
+      case 'customer.subscription.updated': {
+        const subscription = event.data.object as Stripe.Subscription;
+        console.log(`[stripe] subscription.updated: ${subscription.id}`);
+        appendStripeEvent({ type: event.type, subscriptionId: subscription.id, status: subscription.status });
+
+        // Update expires_at based on current_period_end
+        const periodEnd = new Date(subscription.current_period_end * 1000);
+        await query('UPDATE purchases SET expires_at = ? WHERE stripe_subscription_id = ?', [periodEnd, subscription.id]);
+
+        // Update users.expires_at with MAX
+        const purchase = await queryOne<any>('SELECT user_id FROM purchases WHERE stripe_subscription_id = ?', [subscription.id]);
+        if (purchase?.user_id) {
+          await query(
+            'UPDATE users SET expires_at = GREATEST(COALESCE(expires_at, ?), ?) WHERE id = ?',
+            [periodEnd, periodEnd, purchase.user_id]
+          );
+        }
+
+        res.json({ received: true, processed: true, type: 'subscription.updated' });
+        break;
+      }
+
+      case 'customer.subscription.deleted': {
+        const subscription = event.data.object as Stripe.Subscription;
+        console.log(`[stripe] subscription.deleted: ${subscription.id}`);
+        appendStripeEvent({ type: event.type, subscriptionId: subscription.id, status: subscription.status });
+
+        // Mark as cancelled and revoke access immediately
         await query(
           "UPDATE purchases SET status = 'cancelled', expires_at = NOW() WHERE stripe_subscription_id = ?",
           [subscription.id]
         );
-        console.log(`[stripe] subscription cancelled: ${subscription.id}`);
-      } catch (err: any) {
-        console.error('[stripe] subscription delete error:', err.message);
-      }
-      break;
-    }
-    default:
-      console.log(`[stripe] unhandled event type: ${event.type}`);
-  }
 
-  res.json({ received: true });
+        // Reset users.expires_at
+        const purchase = await queryOne<any>('SELECT user_id FROM purchases WHERE stripe_subscription_id = ?', [subscription.id]);
+        if (purchase?.user_id) {
+          await query('UPDATE users SET expires_at = NULL WHERE id = ?', [purchase.user_id]);
+        }
+
+        res.json({ received: true, processed: true, type: 'subscription.deleted' });
+        break;
+      }
+
+      default:
+        console.log(`[stripe] unhandled event type: ${event.type}`);
+        res.json({ received: true, processed: false, type: event.type });
+    }
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unknown error';
+    console.error('[stripe] webhook processing error:', message);
+    res.status(500).json({ error: `Webhook processing error: ${message}` });
+  }
 };

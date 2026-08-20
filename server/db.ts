@@ -220,6 +220,19 @@ export async function initDB() {
       console.warn('[db] scheduled_tasks migration skipped:', migErr)
     }
 
+    // Migration: nettoyer les slides de test (plomb-essentiel avec title/content contenant "Test" ou "test audit")
+    try {
+      const result = await pool.execute(
+        "DELETE FROM formation_slides WHERE formation_key = 'plomb-essentiel' AND (title LIKE '%Test%' OR content LIKE '%test audit%')"
+      )
+      const affectedRows = (result[0] as any).affectedRows
+      if (affectedRows > 0) {
+        console.log(`[db] Migration: cleaned up ${affectedRows} test slide(s) from plomb-essentiel`)
+      }
+    } catch (migErr) {
+      console.warn('[db] Test slides cleanup skipped:', migErr)
+    }
+
     // Créer le compte admin par défaut s'il n'existe pas
     await createDefaultAdmin()
   } catch (err) {

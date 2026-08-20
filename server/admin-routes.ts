@@ -1063,14 +1063,73 @@ const DEFAULT_SLIDES: Record<string, Array<{ title: string; content: string; ima
   ],
 }
 
-// GET /api/formations/:key/slides — Slides publiques d'une formation
-publicRouter.get('/formations/:key/slides', async (req: any, res: Response) => {
+// GET /api/formations/:key — Métadonnées publiques d'une formation (sans slides)
+publicRouter.get('/formations/:key', async (req: any, res: Response) => {
   try {
     const { key } = req.params
+    const formation = FORMATIONS.find(f => f.key === key)
+    if (!formation) {
+      return res.status(404).json({ error: 'Formation non trouvée' })
+    }
+
+    res.json({
+      key: formation.key,
+      title: formation.title,
+      description: formation.description,
+      thematique: formation.thematique,
+      niveau: formation.niveau,
+      duree: formation.duree,
+      prix: formation.prix,
+      accesJours: formation.accesJours,
+    })
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err)
+    console.error('[public] formation metadata error:', message)
+    res.status(500).json({ error: 'Erreur serveur', details: message })
+  }
+})
+
+// GET /api/formations/:key/slides — Slides protégées d'une formation (auth + accès requis)
+publicRouter.get('/formations/:key/slides', verifyToken, async (req: AuthRequest, res: Response) => {
+  try {
+    const { key } = req.params
+    const userId = req.userId
+
+    if (!userId) {
+      return res.status(401).json({ error: 'Authentification requise' })
+    }
 
     const formation = FORMATIONS.find(f => f.key === key)
     if (!formation) {
       return res.status(404).json({ error: 'Formation non trouvée' })
+    }
+
+    // Check if user is admin
+    const user = await queryOne<any>('SELECT role FROM users WHERE id = ?', [userId])
+    const isAdmin = user?.role === 'admin'
+
+    if (!isAdmin) {
+      // Check access: subscription active, formation purchased, or pass24h active
+      const now = new Date()
+
+      const subscription = await queryOne<any>(
+        "SELECT expires_at FROM purchases WHERE user_id = ? AND type = 'subscription' AND status = 'completed' AND expires_at > ? ORDER BY created_at DESC LIMIT 1",
+        [userId, now]
+      )
+
+      const formationPurchase = await queryOne<any>(
+        "SELECT expires_at FROM purchases WHERE user_id = ? AND type = 'formation' AND item_key = ? AND status = 'completed' AND expires_at > ?",
+        [userId, key, now]
+      )
+
+      const pass24h = await queryOne<any>(
+        "SELECT expires_at FROM purchases WHERE user_id = ? AND type = 'pass24h' AND status = 'completed' AND expires_at > ? ORDER BY created_at DESC LIMIT 1",
+        [userId, now]
+      )
+
+      if (!subscription && !formationPurchase && !pass24h) {
+        return res.status(403).json({ error: 'Accès payant requis', formation_key: key })
+      }
     }
 
     const dbSlides = await query<any>(
