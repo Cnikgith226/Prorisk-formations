@@ -2,6 +2,13 @@ import { Routes, Route } from 'react-router'
 import Layout from '@/components/Layout'
 import { AuthProvider } from '@/context/AuthContext'
 import { AccessProvider } from '@/context/AccessContext'
+import AdminRoute from '@/components/admin/AdminRoute'
+import AdminLayout from '@/pages/admin/AdminLayout'
+import AdminDashboard from '@/pages/admin/AdminDashboard'
+import AdminUsers from '@/pages/admin/AdminUsers'
+import AdminFormations from '@/pages/admin/AdminFormations'
+import AdminArticles from '@/pages/admin/AdminArticles'
+import AdminSystem from '@/pages/admin/AdminSystem'
 import Home from '@/pages/Home'
 import Formations from '@/pages/Formations'
 import Thematique from '@/pages/Thematique'
@@ -27,6 +34,16 @@ export default function App() {
     <AuthProvider>
       <AccessProvider>
         <Routes>
+        {/* Routes admin — layout dédié, protégées par AdminRoute */}
+        <Route path="/admin" element={<AdminRoute><AdminLayout /></AdminRoute>}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="utilisateurs" element={<AdminUsers />} />
+          <Route path="formations" element={<AdminFormations />} />
+          <Route path="articles" element={<AdminArticles />} />
+          <Route path="systeme" element={<AdminSystem />} />
+        </Route>
+
+        {/* Routes publiques — layout principal */}
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="formations" element={<Formations />} />

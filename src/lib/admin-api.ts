@@ -1,0 +1,183 @@
+/**
+ * Service API admin — fonctions d'appel aux routes /api/admin/*
+ * Gère automatiquement le token JWT et les erreurs d'authentification.
+ */
+
+const API_BASE = '/api'
+
+function getAuthHeaders(): Record<string, string> {
+  const token = localStorage.getItem('prorisk_token')
+  return token ? { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' }
+}
+
+async function apiFetch<T = any>(path: string, options?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: { ...getAuthHeaders(), ...(options?.headers || {}) },
+  })
+
+  if (res.status === 401 || res.status === 403) {
+    throw new Error('Session expirée ou accès non autorisé')
+  }
+
+  const data = await res.json()
+  if (!res.ok) {
+    throw new Error(data.error || 'Erreur serveur')
+  }
+  return data as T
+}
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+export interface AdminDashboardData {
+  stats: {
+    total_users: number
+    total_purchases: number
+    total_revenue: number
+    newsletter_subscribers: number
+    total_articles: number
+    active_users: number
+  }
+  recent_purchases: {
+    id: string
+    user_email: string
+    amount: number
+    status: string
+    type: string
+    item_key: string
+    created_at: string
+  }[]
+  recent_users: {
+    id: string
+    email: string
+    first_name: string | null
+    last_name: string | null
+    role: string
+    created_at: string
+  }[]
+  api_alerts: string[]
+}
+
+export interface AdminUser {
+  id: string
+  email: string
+  first_name: string | null
+  last_name: string | null
+  role: string
+  expires_at: string | null
+  is_active?: boolean
+  created_at: string
+}
+
+export interface UsersListResponse {
+  users: AdminUser[]
+  total: number
+  page: number
+  totalPages: number
+}
+
+export interface UsersListParams {
+  page?: number
+  limit?: number
+  search?: string
+  role?: string
+  status?: string
+}
+
+export interface Purchase {
+  id: string
+  item_key: string
+  type: string
+  amount: number | null
+  status: string
+  stripe_session_id: string | null
+  created_at: string
+  completed_at: string | null
+  expires_at: string | null
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard
+// ---------------------------------------------------------------------------
+
+export function getDashboard(): Promise<AdminDashboardData> {
+  return apiFetch('/admin/dashboard')
+}
+
+// ---------------------------------------------------------------------------
+// Utilisateurs
+// ---------------------------------------------------------------------------
+
+export function getUsers(params: UsersListParams = {}): Promise<UsersListResponse> {
+  const searchParams = new URLSearchParams()
+  if (params.page) searchParams.set('page', String(params.page))
+  if (params.limit) searchParams.set('limit', String(params.limit))
+  if (params.search) searchParams.set('search', params.search)
+  if (params.role) searchParams.set('role', params.role)
+  if (params.status) searchParams.set('status', params.status)
+
+  const qs = searchParams.toString()
+  return apiFetch(`/admin/users${qs ? `?${qs}` : ''}`)
+}
+
+export function createUser(data: {
+  email: string
+  password: string
+  first_name?: string
+  last_name?: string
+  role?: string
+  expires_at?: string
+}): Promise<AdminUser> {
+  return apiFetch('/admin/users', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export function updateUser(id: string, data: {
+  first_name?: string
+  last_name?: string
+  role?: string
+  expires_at?: string | null
+  is_active?: boolean
+}): Promise<AdminUser> {
+  return apiFetch(`/admin/users/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  })
+}
+
+export function deleteUser(id: string): Promise<{ success: boolean }> {
+  return apiFetch(`/admin/users/${id}`, { method: 'DELETE' })
+}
+
+export function extendUser(id: string, data: { days?: number; expires_at?: string }): Promise<AdminUser> {
+  return apiFetch(`/admin/users/${id}/extend`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+export function getUserPurchases(id: string): Promise<{ purchases: Purchase[] }> {
+  return apiFetch(`/admin/users/${id}/purchases`)
+}
+
+// ---------------------------------------------------------------------------
+// Statut système
+// ---------------------------------------------------------------------------
+
+export interface SystemStatus {
+  apis: {
+    tidb: { status: string; latency_ms?: number; message?: string }
+    stripe: { status: string; message?: string }
+    zoho_smtp: { status: string; message?: string }
+  }
+  server_uptime: number
+  timestamp: string
+}
+
+export function getSystemStatus(): Promise<SystemStatus> {
+  return apiFetch('/admin/status')
+}

@@ -14,7 +14,7 @@ interface AuthContextType {
   token: string | null;
   loading: boolean;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  login: (email: string, password: string) => Promise<User | null>;
   register: (data: { email: string; password: string; first_name?: string; last_name?: string }) => Promise<{ ok: boolean; error?: string }>;
   logout: () => void;
 }
@@ -55,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     init();
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string): Promise<User | null> => {
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
@@ -63,13 +63,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
-      if (!res.ok) return { ok: false, error: data.error || 'Login failed' };
+      if (!res.ok) throw new Error(data.error || 'Email ou mot de passe incorrect.');
       localStorage.setItem(TOKEN_KEY, data.token);
       setToken(data.token);
       setUser(data.user);
-      return { ok: true };
-    } catch (err: any) {
-      return { ok: false, error: err.message || 'Network error' };
+      return data.user;
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Erreur réseau';
+      throw new Error(message);
     }
   };
 

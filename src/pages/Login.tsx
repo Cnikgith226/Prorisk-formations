@@ -50,12 +50,13 @@ export default function Login() {
 
     setStatus('loading')
     try {
-      await login(email, password)
+      const user = await login(email, password)
       setStatus('success')
-      window.setTimeout(() => navigate('/dashboard'), 800)
-    } catch (err: any) {
+      const target = user?.role === 'admin' ? '/admin' : '/dashboard'
+      window.setTimeout(() => navigate(target), 800)
+    } catch (err: unknown) {
       setStatus('idle')
-      setApiError(err.message || 'Email ou mot de passe incorrect.')
+      setApiError(err instanceof Error ? err.message : 'Email ou mot de passe incorrect.')
       setShake((s) => s + 1)
     }
   }

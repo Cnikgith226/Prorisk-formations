@@ -1,13 +1,14 @@
-import { Navigate, Outlet } from 'react-router'
+import { Navigate } from 'react-router'
 import { useAuth } from '@/context/AuthContext'
+import type { ReactNode } from 'react'
 
 /**
  * Composant de protection des routes admin.
  * - Si non connecté → redirige vers /login
  * - Si connecté mais pas admin → redirige vers /
- * - Si admin → affiche les routes enfants (Outlet)
+ * - Si admin → affiche les routes enfants
  */
-export default function AdminRoute() {
+export default function AdminRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
 
   // Pendant le chargement de l'auth, afficher un spinner
@@ -30,5 +31,5 @@ export default function AdminRoute() {
   }
 
   // Admin authentifié : afficher les routes enfants
-  return <Outlet />
+  return <>{children}</>
 }
