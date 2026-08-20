@@ -11,33 +11,53 @@ import { subscriptionHtml, subscriptionSubject } from './emails/subscription.htm
 import { newsletterConfirmHtml, newsletterConfirmSubject } from './emails/newsletter-confirm.html.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dataDir = path.resolve(__dirname, '../data');
+// Use /tmp in production (read-only filesystem elsewhere), local ./data in dev
+const dataDir = process.env.NODE_ENV === 'production' 
+  ? '/tmp/prorisk-data'
+  : path.resolve(__dirname, '../data');
 const newsletterFile = path.join(dataDir, 'newsletter.json');
 const stripeEventsFile = path.join(dataDir, 'stripe-events.json');
 
 function ensureDataDir() {
-  if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+  try {
+    if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+  } catch (err) {
+    console.warn('[mail-routes] Cannot create data dir:', dataDir, err);
+  }
 }
 
 function readNewsletter(): { email: string; timestamp: string; token: string; subscribed: boolean }[] {
-  ensureDataDir();
-  if (!fs.existsSync(newsletterFile)) return [];
-  try { return JSON.parse(fs.readFileSync(newsletterFile, 'utf-8')); } catch { return []; }
+  try {
+    ensureDataDir();
+    if (!fs.existsSync(newsletterFile)) return [];
+    return JSON.parse(fs.readFileSync(newsletterFile, 'utf-8'));
+  } catch (err) {
+    console.warn('[mail-routes] readNewsletter error:', err);
+    return [];
+  }
 }
 
 function writeNewsletter(data: unknown) {
-  ensureDataDir();
-  fs.writeFileSync(newsletterFile, JSON.stringify(data, null, 2));
+  try {
+    ensureDataDir();
+    fs.writeFileSync(newsletterFile, JSON.stringify(data, null, 2));
+  } catch (err) {
+    console.warn('[mail-routes] writeNewsletter error:', err);
+  }
 }
 
 export function appendStripeEvent(event: unknown) {
-  ensureDataDir();
-  let events: unknown[] = [];
-  if (fs.existsSync(stripeEventsFile)) {
-    try { events = JSON.parse(fs.readFileSync(stripeEventsFile, 'utf-8')); } catch { events = []; }
+  try {
+    ensureDataDir();
+    let events: unknown[] = [];
+    if (fs.existsSync(stripeEventsFile)) {
+      try { events = JSON.parse(fs.readFileSync(stripeEventsFile, 'utf-8')); } catch { events = []; }
+    }
+    events.push({ timestamp: new Date().toISOString(), event });
+    fs.writeFileSync(stripeEventsFile, JSON.stringify(events, null, 2));
+  } catch (err) {
+    console.warn('[mail-routes] appendStripeEvent error (non-fatal):', err);
   }
-  events.push({ timestamp: new Date().toISOString(), event });
-  fs.writeFileSync(stripeEventsFile, JSON.stringify(events, null, 2));
 }
 
 const router = Router();
