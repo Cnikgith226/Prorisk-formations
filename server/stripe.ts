@@ -255,12 +255,31 @@ export const handleWebhook = async (req: Request, res: Response) => {
       // Record purchase in DB
       if (userId && itemKey) {
         try {
+          const purchaseId = uuidv4();
           await query(
             `INSERT INTO purchases (id, user_id, type, item_key, stripe_session_id, amount, status, completed_at, expires_at)
              VALUES (?, ?, ?, ?, ?, ?, 'completed', NOW(), ?)`,
-            [uuidv4(), userId, type || 'formation', itemKey, session.id, session.amount_total || 0, expiresAt]
+            [purchaseId, userId, type || 'formation', itemKey, session.id, session.amount_total || 0, expiresAt]
           );
           console.log(`[stripe] purchase recorded: user=${userId}, type=${type}, item=${itemKey}`);
+
+          // Stocker stripe_subscription_id pour les abonnements (permet les webhooks renewal/cancel)
+          if (session.mode === 'subscription' && session.subscription) {
+            const subId = typeof session.subscription === 'string' ? session.subscription : '';
+            if (subId) {
+              await query('UPDATE purchases SET stripe_subscription_id = ? WHERE id = ?', [subId, purchaseId]);
+
+              // Utiliser current_period_end de Stripe pour une expiration plus précise
+              try {
+                const sub = await stripe.subscriptions.retrieve(subId);
+                const periodEnd = new Date(sub.current_period_end * 1000);
+                await query('UPDATE purchases SET expires_at = ? WHERE id = ?', [periodEnd, purchaseId]);
+                console.log(`[stripe] subscription linked: ${subId}, expires_at=${periodEnd.toISOString()}`);
+              } catch (err: any) {
+                console.error('[stripe] failed to retrieve subscription for expires_at:', err.message);
+              }
+            }
+          }
         } catch (err: any) {
           console.error('[stripe] failed to record purchase:', err.message);
         }
@@ -329,7 +348,12 @@ export const handleWebhook = async (req: Request, res: Response) => {
       appendStripeEvent({ type: event.type, subscriptionId: subscription.id });
 
       try {
-        await query("UPDATE purchases SET status = 'cancelled' WHERE stripe_subscription_id = ?", [subscription.id]);
+        // Marquer comme annulé et expiré immédiatement
+        await query(
+          "UPDATE purchases SET status = 'cancelled', expires_at = NOW() WHERE stripe_subscription_id = ?",
+          [subscription.id]
+        );
+        console.log(`[stripe] subscription cancelled: ${subscription.id}`);
       } catch (err: any) {
         console.error('[stripe] subscription delete error:', err.message);
       }
