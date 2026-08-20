@@ -1,7 +1,7 @@
-import { useParams, Link, useNavigate } from 'react-router';
+import { useParams, Link } from 'react-router';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Calendar, Eye, Lock, Share2, Copy, Linkedin, Twitter, Shield, Check, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Calendar, Eye, Lock, Copy, Linkedin, Twitter, Shield, Check, ExternalLink } from 'lucide-react';
 import { articles, ARTICLE_CATEGORIES, ARTICLE_THEMATICS } from '@/data/articles';
 import { useAccess } from '@/context/AccessContext';
 import { Button } from '@/components/ui/button';
@@ -13,8 +13,7 @@ const API_BASE = '/api';
 
 export default function ArticleDetail() {
   const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
-  const { hasArticleAccess, grantArticleAccess, hasSubscription, hasFormationAccess } = useAccess();
+  const { hasArticleAccess } = useAccess();
   const [isCopied, setIsCopied] = useState(false);
   const [viewIncremented, setViewIncremented] = useState(false);
 
@@ -128,7 +127,7 @@ export default function ArticleDetail() {
 
   const handleBuyFormation = async () => {
     try {
-      const priceId = import.meta.env.VITE_STRIPE_PRICE_ESSENTIEL_ID;
+      const priceId = import.meta.env.VITE_STRIPE_PRICE_ESSENTIEL_ID as string | undefined;
       if (!priceId) {
         toast.error('Prix non configuré');
         return;

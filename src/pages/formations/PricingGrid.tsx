@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { motion } from 'framer-motion'
-import { Check, Star, X, ShoppingCart, Lock } from 'lucide-react'
+import { Check, Star, X, ShoppingCart } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Formule, Thematique } from './data'
 import { buildFormules } from './data'
@@ -219,7 +219,7 @@ export default function PricingGrid({ theme }: PricingGridProps) {
   return (
     <div className="grid gap-6 pt-10 md:grid-cols-3 md:gap-6 lg:gap-8">
       {formules.map((f, i) => (
-        <FormuleCard key={f.id} formule={f} theme={theme} index={i} themeId={theme.id} />
+        <FormuleCard key={f.id} formule={f} theme={theme} index={i} themeId={theme.key} />
       ))}
     </div>
   )

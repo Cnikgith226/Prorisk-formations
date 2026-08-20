@@ -14,6 +14,7 @@ type AccessContextType = {
   hasArticleAccess: (article: { thematic: string; isPremium: boolean }) => boolean
   grantFormationAccess: (formationKey: string) => void
   grantSubscription: (type: 'monthly' | 'annual') => void
+  grantAllAccess: () => void
   grantPass24h: () => void
   hasActivePass24h: () => boolean
   resetAccess: () => void
@@ -107,6 +108,10 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     setState((prev) => ({ ...prev, subscription: type }))
   }
 
+  const grantAllAccess = () => {
+    setState((prev) => ({ ...prev, subscription: 'annual' }))
+  }
+
   const grantPass24h = () => {
     const expiry = Date.now() + 24 * 60 * 60 * 1000 // 24 hours from now
     setState((prev) => ({ ...prev, pass24hExpiry: expiry }))
@@ -126,6 +131,7 @@ export function AccessProvider({ children }: { children: ReactNode }) {
         hasArticleAccess,
         grantFormationAccess,
         grantSubscription,
+        grantAllAccess,
         grantPass24h,
         hasActivePass24h,
         resetAccess,

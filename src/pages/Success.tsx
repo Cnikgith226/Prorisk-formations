@@ -11,8 +11,7 @@ export default function Success() {
   const sessionId = searchParams.get('session_id');
   const formationId = searchParams.get('formation');
   const pass24h = searchParams.get('pass24h') === 'true';
-  const articleSlug = searchParams.get('article');
-  const { grantFormation, grantAllAccess, grantPass24h } = useAccess();
+  const { grantFormationAccess, grantAllAccess, grantPass24h } = useAccess();
   const [info, setInfo] = useState<{
     customerId: string;
     subscription: {
@@ -55,7 +54,7 @@ export default function Success() {
           grantPass24h();
         } else if (formationId) {
           // One-time payment = access to specific formation
-          grantFormation(formationId);
+          grantFormationAccess(formationId);
         } else if (data.priceId) {
           // Try to determine formation from price ID
           const level = LEVELS.find(l => l.priceId === data.priceId);
@@ -68,7 +67,7 @@ export default function Success() {
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [sessionId, formationId, grantFormation, grantAllAccess]);
+  }, [sessionId, formationId, grantFormationAccess, grantAllAccess]);
 
   const handleManageSubscription = async () => {
     const customerId =
