@@ -19,7 +19,7 @@ const origin = process.env.APP_ORIGIN || 'http://localhost:5000';
 export const createCheckoutSession = async (req: AuthRequest, res: Response) => {
   try {
     const stripe = getStripe();
-    const { priceId, mode, formationId, pass24h, articleSlug, thematic, level, duration, price, accessDays } = req.body as {
+    const { priceId, mode, formationId, pass24h, articleSlug, thematic, level, duration, price, accessDays, metadata: bodyMetadata } = req.body as {
       priceId?: string;
       mode?: string;
       formationId?: string;
@@ -30,6 +30,7 @@ export const createCheckoutSession = async (req: AuthRequest, res: Response) => 
       duration?: string;
       price?: string;
       accessDays?: string;
+      metadata?: Record<string, string>;
     };
 
     // Require authentication
@@ -43,39 +44,49 @@ export const createCheckoutSession = async (req: AuthRequest, res: Response) => 
       return;
     }
 
-    // Determine purchase type and item_key
-    let type: 'formation' | 'subscription' | 'pass24h' = 'subscription';
-    let itemKey = priceId;
-    if (pass24h) {
-      type = 'pass24h';
-      itemKey = 'pass24h';
-    } else if (formationId) {
-      type = 'formation';
-      itemKey = formationId;
-    }
-
-    // Build metadata with user_id
-    const metadata: Record<string, string> = {
-      user_id: req.userId,
-      type,
-      item_key: itemKey,
-    };
-    if (formationId) metadata.formationId = formationId;
-    if (thematic) metadata.thematic = thematic;
-    if (level) metadata.level = level;
-    if (duration) metadata.duration = duration;
-    if (price) metadata.price = price;
-    if (accessDays) metadata.accessDays = accessDays;
-    if (pass24h) metadata.type = 'pass24h';
-    if (articleSlug) metadata.articleSlug = articleSlug;
-
     const sessionMode = (mode as 'subscription' | 'payment') || 'subscription';
 
-    let successUrl = `${origin}/success?session_id={CHECKOUT_SESSION_ID}`;
-    if (formationId) {
-      successUrl += `&formation=${encodeURIComponent(formationId)}`;
+    // Build metadata: merge frontend metadata with user_id, then normalize
+    const frontendMeta = bodyMetadata || {};
+    const normalizedMeta: Record<string, string> = { ...frontendMeta, user_id: req.userId };
+
+    // Determine type and item_key based on mode and metadata
+    if (sessionMode === 'payment') {
+      // Respect frontend metadata.type for payment mode
+      if (frontendMeta.type === 'formation' || formationId) {
+        normalizedMeta.type = 'formation';
+        normalizedMeta.item_key = frontendMeta.formationKey || frontendMeta.formation_key || formationId || '';
+        normalizedMeta.formation_key = normalizedMeta.item_key;
+        if (formationId) normalizedMeta.formationId = formationId;
+      } else if (frontendMeta.type === 'pass24h' || pass24h || frontendMeta.passType === 'pass24h') {
+        normalizedMeta.type = 'pass24h';
+        normalizedMeta.item_key = 'pass24h';
+      } else {
+        // Default to formation if no type specified in payment mode
+        normalizedMeta.type = 'formation';
+        normalizedMeta.item_key = frontendMeta.formationKey || frontendMeta.formation_key || formationId || '';
+        normalizedMeta.formation_key = normalizedMeta.item_key;
+      }
+    } else {
+      // Subscription mode
+      normalizedMeta.type = 'subscription';
+      normalizedMeta.item_key = frontendMeta.item_key || (priceId === process.env.STRIPE_PRICE_ANNUAL_ID ? 'annual' : 'monthly');
+      normalizedMeta.plan = priceId === process.env.STRIPE_PRICE_ANNUAL_ID ? 'annual' : 'monthly';
     }
-    if (pass24h) {
+
+    // Add additional metadata fields if provided
+    if (thematic || frontendMeta.theme) normalizedMeta.thematic = thematic || frontendMeta.theme;
+    if (level || frontendMeta.niveau) normalizedMeta.level = level || frontendMeta.niveau;
+    if (duration) normalizedMeta.duration = duration;
+    if (price) normalizedMeta.price = price;
+    if (accessDays) normalizedMeta.accessDays = accessDays;
+    if (articleSlug) normalizedMeta.articleSlug = articleSlug;
+
+    let successUrl = `${origin}/success?session_id={CHECKOUT_SESSION_ID}`;
+    if (normalizedMeta.type === 'formation') {
+      successUrl += `&formation=${encodeURIComponent(normalizedMeta.item_key)}`;
+    }
+    if (normalizedMeta.type === 'pass24h') {
       successUrl += `&pass24h=true`;
       if (articleSlug) {
         successUrl += `&article=${encodeURIComponent(articleSlug)}`;
@@ -96,9 +107,9 @@ export const createCheckoutSession = async (req: AuthRequest, res: Response) => 
       payment_method_types: ['card'],
       line_items: [{ price: priceId, quantity: 1 }],
       success_url: successUrl,
-      cancel_url: `${origin}/#pricing`,
+      cancel_url: `${origin}/pricing`,
       allow_promotion_codes: true,
-      metadata,
+      metadata: normalizedMeta,
     };
 
     if (customerId) {
@@ -162,20 +173,79 @@ export const getSubscription = async (req: Request, res: Response) => {
       return;
     }
 
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    const session = await stripe.checkout.sessions.retrieve(sessionId, {
+      expand: ['line_items', 'payment_intent'],
+    });
 
+    const meta = session.metadata || {};
+    const type = meta.type as 'formation' | 'subscription' | 'pass24h' | undefined;
+    const userId = meta.user_id || '';
+    const itemKey = meta.item_key || meta.formation_key || meta.formationId || '';
+    const customerId = typeof session.customer === 'string' ? session.customer : '';
+
+    // Handle one-time payments (formation or pass24h)
     if (session.mode === 'payment') {
+      const isPaid = session.payment_status === 'paid' || session.status === 'complete';
+
+      // If paid and we have user/item info, record purchase idempotently
+      if (isPaid && userId && itemKey) {
+        try {
+          // Check if purchase already exists (idempotent)
+          const existing = await queryOne<any>(
+            'SELECT id FROM purchases WHERE stripe_session_id = ?',
+            [session.id]
+          );
+
+          if (!existing) {
+            const purchaseId = uuidv4();
+            const now = new Date();
+            let expiresAt: Date | null = null;
+
+            if (type === 'pass24h') {
+              expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+            } else if (type === 'formation') {
+              expiresAt = new Date(now);
+              expiresAt.setFullYear(expiresAt.getFullYear() + 1);
+            }
+
+            await query(
+              `INSERT INTO purchases (id, user_id, type, item_key, stripe_session_id, amount, status, completed_at, expires_at)
+               VALUES (?, ?, ?, ?, ?, ?, 'completed', NOW(), ?)`,
+              [purchaseId, userId, type || 'formation', itemKey, session.id, session.amount_total || 0, expiresAt]
+            );
+            console.log(`[stripe] purchase recorded via getSubscription: user=${userId}, type=${type}, item=${itemKey}`);
+          }
+        } catch (err: any) {
+          console.error('[stripe] failed to record purchase in getSubscription:', err.message);
+        }
+      }
+
+      // Get expires_at if purchase exists
+      let expiresAt: string | null = null;
+      if (userId && itemKey) {
+        const purchase = await queryOne<any>(
+          'SELECT expires_at FROM purchases WHERE stripe_session_id = ? LIMIT 1',
+          [session.id]
+        );
+        if (purchase?.expires_at) {
+          expiresAt = new Date(purchase.expires_at).toISOString();
+        }
+      }
+
       res.json({
-        status: session.payment_status,
-        paymentType: 'one-time' as const,
-        customerId: typeof session.customer === 'string' ? session.customer : '',
-        formationId: session.metadata?.formationId || null,
+        status: isPaid ? 'paid' : (session.payment_status || 'unpaid'),
+        paymentType: type || 'one-time',
+        customerId,
+        formationId: type === 'formation' ? itemKey : null,
+        pass24h: type === 'pass24h',
         priceId: session.line_items?.data[0]?.price.id || null,
+        expiresAt,
         subscription: null,
       });
       return;
     }
 
+    // Handle subscriptions
     if (!session.customer || !session.subscription) {
       res.json({
         status: session.payment_status,
@@ -190,7 +260,7 @@ export const getSubscription = async (req: Request, res: Response) => {
     res.json({
       status: session.payment_status,
       paymentType: 'subscription' as const,
-      customerId: typeof session.customer === 'string' ? session.customer : '',
+      customerId,
       subscription: {
         id: subscription.id,
         status: subscription.status,
@@ -202,7 +272,7 @@ export const getSubscription = async (req: Request, res: Response) => {
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Internal error';
-    console.error('[stripe] getSubscription error:', message);
+    console.error('[stripe] getSubscription error:', err);
     res.status(500).json({ error: message });
   }
 };
@@ -250,35 +320,47 @@ export const handleWebhook = async (req: Request, res: Response) => {
         expiresAt.setMonth(expiresAt.getMonth() + (isAnnual ? 0 : 1));
       } else if (type === 'pass24h') {
         expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      } else if (type === 'formation') {
+        expiresAt = new Date(now);
+        expiresAt.setFullYear(expiresAt.getFullYear() + 1);
       }
 
-      // Record purchase in DB
+      // Record purchase in DB (idempotent: check if already exists)
       if (userId && itemKey) {
         try {
-          const purchaseId = uuidv4();
-          await query(
-            `INSERT INTO purchases (id, user_id, type, item_key, stripe_session_id, amount, status, completed_at, expires_at)
-             VALUES (?, ?, ?, ?, ?, ?, 'completed', NOW(), ?)`,
-            [purchaseId, userId, type || 'formation', itemKey, session.id, session.amount_total || 0, expiresAt]
+          const existing = await queryOne<any>(
+            'SELECT id FROM purchases WHERE stripe_session_id = ?',
+            [session.id]
           );
-          console.log(`[stripe] purchase recorded: user=${userId}, type=${type}, item=${itemKey}`);
 
-          // Stocker stripe_subscription_id pour les abonnements (permet les webhooks renewal/cancel)
-          if (session.mode === 'subscription' && session.subscription) {
-            const subId = typeof session.subscription === 'string' ? session.subscription : '';
-            if (subId) {
-              await query('UPDATE purchases SET stripe_subscription_id = ? WHERE id = ?', [subId, purchaseId]);
+          if (!existing) {
+            const purchaseId = uuidv4();
+            await query(
+              `INSERT INTO purchases (id, user_id, type, item_key, stripe_session_id, amount, status, completed_at, expires_at)
+               VALUES (?, ?, ?, ?, ?, ?, 'completed', NOW(), ?)`,
+              [purchaseId, userId, type || 'formation', itemKey, session.id, session.amount_total || 0, expiresAt]
+            );
+            console.log(`[stripe] purchase recorded: user=${userId}, type=${type}, item=${itemKey}`);
 
-              // Utiliser current_period_end de Stripe pour une expiration plus précise
-              try {
-                const sub = await stripe.subscriptions.retrieve(subId);
-                const periodEnd = new Date(sub.current_period_end * 1000);
-                await query('UPDATE purchases SET expires_at = ? WHERE id = ?', [periodEnd, purchaseId]);
-                console.log(`[stripe] subscription linked: ${subId}, expires_at=${periodEnd.toISOString()}`);
-              } catch (err: any) {
-                console.error('[stripe] failed to retrieve subscription for expires_at:', err.message);
+            // Stocker stripe_subscription_id pour les abonnements (permet les webhooks renewal/cancel)
+            if (session.mode === 'subscription' && session.subscription) {
+              const subId = typeof session.subscription === 'string' ? session.subscription : '';
+              if (subId) {
+                await query('UPDATE purchases SET stripe_subscription_id = ? WHERE id = ?', [subId, purchaseId]);
+
+                // Utiliser current_period_end de Stripe pour une expiration plus précise
+                try {
+                  const sub = await stripe.subscriptions.retrieve(subId);
+                  const periodEnd = new Date(sub.current_period_end * 1000);
+                  await query('UPDATE purchases SET expires_at = ? WHERE id = ?', [periodEnd, purchaseId]);
+                  console.log(`[stripe] subscription linked: ${subId}, expires_at=${periodEnd.toISOString()}`);
+                } catch (err: any) {
+                  console.error('[stripe] failed to retrieve subscription for expires_at:', err.message);
+                }
               }
             }
+          } else {
+            console.log(`[stripe] purchase already exists for session ${session.id}, skipping`);
           }
         } catch (err: any) {
           console.error('[stripe] failed to record purchase:', err.message);

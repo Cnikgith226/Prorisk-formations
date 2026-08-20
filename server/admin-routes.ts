@@ -655,25 +655,36 @@ adminRouter.post('/scrape/schedule', async (req: AuthRequest, res: Response) => 
     if (!task_type || !frequency) {
       return res.status(400).json({ error: 'task_type et frequency requis' })
     }
-    if (!['quotidien', 'hebdomadaire', 'mensuel'].includes(frequency)) {
-      return res.status(400).json({ error: 'Fréquence invalide (quotidien, hebdomadaire, mensuel)' })
+
+    // Normalize frequency: accept both FR and EN, store as EN
+    const freqMap: Record<string, string> = {
+      'quotidien': 'daily',
+      'hebdomadaire': 'weekly',
+      'mensuel': 'monthly',
+      'daily': 'daily',
+      'weekly': 'weekly',
+      'monthly': 'monthly',
+    }
+    const normalizedFreq = freqMap[frequency.toLowerCase()]
+    if (!normalizedFreq) {
+      return res.status(400).json({ error: 'Fréquence invalide (daily/weekly/monthly ou quotidien/hebdomadaire/mensuel)' })
     }
 
     // Calculer next_run
     const now = new Date()
     let nextRun: Date
 
-    if (frequency === 'quotidien') {
+    if (normalizedFreq === 'daily') {
       nextRun = new Date(now)
       nextRun.setDate(nextRun.getDate() + 1)
       nextRun.setHours(3, 0, 0, 0)
-    } else if (frequency === 'hebdomadaire') {
+    } else if (normalizedFreq === 'weekly') {
       nextRun = new Date(now)
       const daysUntilMonday = (8 - nextRun.getDay()) % 7 || 7
       nextRun.setDate(nextRun.getDate() + daysUntilMonday)
       nextRun.setHours(3, 0, 0, 0)
     } else {
-      // mensuel : 1er du mois prochain à 3h
+      // monthly : 1er du mois prochain à 3h
       nextRun = new Date(now.getFullYear(), now.getMonth() + 1, 1, 3, 0, 0)
     }
 
@@ -686,14 +697,14 @@ adminRouter.post('/scrape/schedule', async (req: AuthRequest, res: Response) => 
     if (existing) {
       await query(
         'UPDATE scheduled_tasks SET frequency = ?, config = ?, enabled = ?, next_run = ? WHERE task_type = ?',
-        [frequency, configJson, enabled ?? false, nextRun, task_type]
+        [normalizedFreq, configJson, enabled ?? false, nextRun, task_type]
       )
       const task = await queryOne<any>('SELECT * FROM scheduled_tasks WHERE task_type = ?', [task_type])
       res.json(task)
     } else {
       await query(
         'INSERT INTO scheduled_tasks (id, task_type, frequency, config, enabled, next_run) VALUES (?, ?, ?, ?, ?, ?)',
-        [id, task_type, frequency, configJson, enabled ?? false, nextRun]
+        [id, task_type, normalizedFreq, configJson, enabled ?? false, nextRun]
       )
       const task = await queryOne<any>('SELECT * FROM scheduled_tasks WHERE id = ?', [id])
       res.status(201).json(task)
@@ -945,6 +956,21 @@ publicRouter.get('/articles', async (req: any, res: Response) => {
     const message = err instanceof Error ? err.message : String(err)
     console.error('[public] articles list error:', message)
     res.status(500).json({ error: 'Erreur serveur', details: message })
+  }
+})
+
+// GET /api/articles/categories — Liste des catégories distinctes
+publicRouter.get('/articles/categories', async (_req: any, res: Response) => {
+  try {
+    const rows = await query<any>(
+      'SELECT DISTINCT category FROM articles WHERE category IS NOT NULL AND published = 1 ORDER BY category'
+    )
+    const categories = rows.map((r: any) => r.category).filter(Boolean)
+    res.json(categories)
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Erreur serveur'
+    console.error('[public] articles categories error:', message)
+    res.status(500).json({ error: 'Erreur serveur' })
   }
 })
 
