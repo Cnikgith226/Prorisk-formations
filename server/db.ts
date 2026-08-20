@@ -108,6 +108,59 @@ export async function initDB() {
       )
     `)
 
+    // Migration : ajouter les colonnes manquantes si la table existe déjà (créée avant les ajouts)
+    const migrations = [
+      'ALTER TABLE articles ADD COLUMN image_url VARCHAR(500) AFTER content',
+      'ALTER TABLE articles ADD COLUMN is_premium BOOLEAN DEFAULT TRUE AFTER tags',
+      'ALTER TABLE articles ADD COLUMN reading_time INT DEFAULT 5 AFTER is_premium',
+      'ALTER TABLE articles ADD COLUMN published BOOLEAN DEFAULT TRUE AFTER reading_time',
+      'ALTER TABLE articles ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP',
+      'ALTER TABLE articles ADD COLUMN updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP'
+    ]
+    for (const sql of migrations) {
+      try {
+        await pool.execute(sql)
+      } catch (e: any) {
+        // Ignorer si la colonne existe déjà (erreur 1060 = Duplicate column name)
+        if (!e.message?.includes('Duplicate column')) {
+          console.warn('[db] Migration warning:', e.message?.substring(0, 100))
+        }
+      }
+    }
+
+    // Migration : vérifier que la colonne id est VARCHAR(36) pour les UUIDs
+    // Si la table existe avec id INT, on doit la recréer
+    try {
+      const [cols] = await pool.execute("SHOW COLUMNS FROM articles WHERE Field = 'id'") as any[]
+      if (cols.length > 0 && !cols[0].Type.includes('varchar')) {
+        console.log('[db] Migration: articles table has wrong id type, recreating...')
+        await pool.execute('DROP TABLE articles')
+        await pool.execute(`
+          CREATE TABLE articles (
+            id VARCHAR(36) PRIMARY KEY,
+            slug VARCHAR(255) UNIQUE NOT NULL,
+            title VARCHAR(500) NOT NULL,
+            excerpt TEXT,
+            content LONGTEXT NOT NULL,
+            image_url VARCHAR(500),
+            category VARCHAR(100),
+            tags JSON,
+            is_premium BOOLEAN DEFAULT TRUE,
+            reading_time INT DEFAULT 5,
+            published BOOLEAN DEFAULT TRUE,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+          )
+        `)
+        console.log('[db] articles table recreated with correct schema')
+      }
+    } catch (e: any) {
+      // Table n'existe pas encore, pas de problème
+      if (!e.message?.includes("doesn't exist")) {
+        console.warn('[db] Migration check warning:', e.message?.substring(0, 100))
+      }
+    }
+
     // Table scheduled_tasks — tâches planifiées (scraping, rappels, etc.)
     await pool.execute(`
       CREATE TABLE IF NOT EXISTS scheduled_tasks (

@@ -4,7 +4,7 @@
  * Exécuté automatiquement au démarrage du serveur (après initDB)
  */
 
-import { pool } from './db'
+import pool from './db'
 import { articles } from '../src/data/articles'
 import type { RowDataPacket } from 'mysql2'
 
