@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, Navigate } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronDown, ShieldAlert, Sparkles } from 'lucide-react'
 import {
@@ -14,6 +14,7 @@ import {
 } from '@/lib/learning'
 import type { Formation } from '@/lib/learning'
 import { useToast } from '@/components/parcours/Toast'
+import { useAccess } from '@/context/AccessContext'
 import ParcoursHeader from '@/pages/parcours/ParcoursHeader'
 import ParcoursSidebar from '@/pages/parcours/ParcoursSidebar'
 import LessonView from '@/pages/parcours/LessonView'
@@ -65,6 +66,9 @@ export default function Parcours() {
   const { formationId } = useParams<{ formationId: string }>()
   const formation = getFormation(formationId)
   const { toast, showToast } = useToast()
+  const { hasFormationAccess } = useAccess()
+
+  const hasAccess = formationId ? hasFormationAccess(formationId) : false
 
   const [version, setVersion] = useState(0)
   const refresh = useCallback(() => setVersion((v) => v + 1), [])
@@ -161,6 +165,8 @@ export default function Parcours() {
   }, [currentIndex, canGoNext, goToIndex])
 
   if (!formation || !progress) return <NotFound />
+
+  if (!hasAccess) return <Navigate to="/pricing" replace />
 
   const showWelcome = progress.completedCount === 0 && !welcomeDismissed
   const currentLocation = currentLesson ? findLesson(formation, currentLesson.id) : null

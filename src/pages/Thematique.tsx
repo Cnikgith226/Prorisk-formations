@@ -1,9 +1,10 @@
-import { useParams, Link } from 'react-router';
+import { useParams, Link, useNavigate } from 'react-router';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Check, Clock, BookOpen, Lock } from 'lucide-react';
 import { THEMATIQUES, LEVELS } from '@/pages/formations/data';
 import { articles } from '@/data/articles';
 import { useAccess } from '@/context/AccessContext';
+import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -42,8 +43,15 @@ export default function Thematique() {
 
   const themeArticles = articles.filter(a => a.thematic === theme.key);
   const themeAccent = theme.accent;
+  const { user } = useAuth();
+  const navigate = useNavigate();
 
   const handleBuyFormation = async (levelKey: string) => {
+    if (!user) {
+      navigate(`/login?redirect=/thematiques/${slug}`);
+      return;
+    }
+
     const priceInfo = priceMap[levelKey];
     if (!priceInfo) {
       toast.error('Niveau non trouvé');

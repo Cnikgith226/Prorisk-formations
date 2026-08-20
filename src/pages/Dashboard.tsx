@@ -17,6 +17,8 @@ import {
 } from 'lucide-react'
 import type { EnrolledFormation } from '@/lib/learning'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/context/AuthContext'
+import { useAccess } from '@/context/AccessContext'
 import {
   buildActivity,
   computeStats,
@@ -35,8 +37,6 @@ import ActivityList from '@/pages/dashboard/ActivityList'
  */
 
 const EASE = [0.16, 1, 0.3, 1] as [number, number, number, number]
-
-const USER_FIRST_NAME = 'Deepseek'
 
 type SectionId = 'formations' | 'attestations' | 'signets' | 'activite'
 
@@ -196,8 +196,12 @@ const sectionVariants = {
 
 export default function Dashboard() {
   const navigate = useNavigate()
+  const { user, logout } = useAuth()
+  const { resetAccess } = useAccess()
   const [active, setActive] = useState<SectionId>('formations')
   const [filter, setFilter] = useState<FilterId>('toutes')
+
+  const firstName = user?.first_name || 'Apprenant'
 
   // Données réelles, relues à chaque montage + événements storage/focus.
   const snapshot = useLearningSnapshot()
@@ -233,7 +237,8 @@ export default function Dashboard() {
   }
 
   const handleLogout = () => {
-    // Déconnexion mock : simple retour à la page de connexion.
+    logout()
+    resetAccess()
     navigate('/login')
   }
 
@@ -298,7 +303,7 @@ export default function Dashboard() {
             <div>
               <p className="label-mono text-amber-400">{today}</p>
               <h1 className="mt-3 font-display text-4xl font-bold tracking-[-0.02em] text-ivory-50">
-                Bonjour, <em className="font-semibold italic text-amber-400">{USER_FIRST_NAME}</em> !
+                Bonjour, <em className="font-semibold italic text-amber-400">{firstName}</em> !
               </h1>
               <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-ivory-300">
                 Bienvenue dans votre espace apprenant. Retrouvez vos formations, attestations et signets.

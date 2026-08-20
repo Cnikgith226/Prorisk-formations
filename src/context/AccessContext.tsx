@@ -65,29 +65,37 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     saveState(state)
   }, [state])
 
-  // Sync access from API when authenticated
+  // Sync access from API when authenticated, reset on logout
   useEffect(() => {
-    if (token) {
-      fetch('/api/access', {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (!data) return
-          const formations = data.formations || []
-          const sub = data.subscription?.active ? (data.subscription.plan === 'annual' ? 'annual' as const : 'monthly' as const) : null
-          const pass24h = data.pass24h?.active && data.pass24h?.expires_at
+    if (!token) {
+      // User logged out — reset local access state
+      setState(defaultState)
+      return
+    }
+    fetch('/api/access', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return
+        const formations: string[] = data.purchasedFormations || data.formations || []
+        const subActive = data.subscription?.active === true
+        const sub = subActive
+          ? (data.subscription.type === 'annual' || data.subscription.plan === 'annual' ? 'annual' as const : 'monthly' as const)
+          : null
+        const pass24h = data.pass24h?.active && data.pass24h?.expiresAt
+          ? new Date(data.pass24h.expiresAt).getTime()
+          : data.pass24h?.active && data.pass24h?.expires_at
             ? new Date(data.pass24h.expires_at).getTime()
             : null
-          setState((prev) => ({
-            ...prev,
-            purchasedFormations: formations.length > 0 ? formations : prev.purchasedFormations,
-            subscription: sub !== null ? sub : prev.subscription,
-            pass24hExpiry: pass24h !== null ? pass24h : prev.pass24hExpiry,
-          }))
+        setState({
+          subscription: sub,
+          purchasedFormations: formations,
+          pass24hExpiry: pass24h,
+          unlockedArticles: [],
         })
-        .catch(() => {})
-    }
+      })
+      .catch(() => {})
   }, [token])
 
   const hasSubscription = () => state.subscription !== null
@@ -158,17 +166,22 @@ export function AccessProvider({ children }: { children: ReactNode }) {
       })
       if (!res.ok) return
       const data = await res.json()
-      const formations = data.formations || []
-      const sub = data.subscription?.active ? (data.subscription.plan === 'annual' ? 'annual' as const : 'monthly' as const) : null
-      const pass24h = data.pass24h?.active && data.pass24h?.expires_at
-        ? new Date(data.pass24h.expires_at).getTime()
+      const formations: string[] = data.purchasedFormations || data.formations || []
+      const subActive = data.subscription?.active === true
+      const sub = subActive
+        ? (data.subscription.type === 'annual' || data.subscription.plan === 'annual' ? 'annual' as const : 'monthly' as const)
         : null
-      setState((prev) => ({
-        ...prev,
-        purchasedFormations: formations.length > 0 ? formations : prev.purchasedFormations,
-        subscription: sub !== null ? sub : prev.subscription,
-        pass24hExpiry: pass24h !== null ? pass24h : prev.pass24hExpiry,
-      }))
+      const pass24h = data.pass24h?.active && data.pass24h?.expiresAt
+        ? new Date(data.pass24h.expiresAt).getTime()
+        : data.pass24h?.active && data.pass24h?.expires_at
+          ? new Date(data.pass24h.expires_at).getTime()
+          : null
+      setState({
+        subscription: sub,
+        purchasedFormations: formations,
+        pass24hExpiry: pass24h,
+        unlockedArticles: [],
+      })
     } catch {
       // silent
     }

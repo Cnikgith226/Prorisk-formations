@@ -182,7 +182,7 @@ function FormuleCard({
         <motion.div whileTap={{ scale: 0.97 }} className="mt-8">
           {hasAccess ? (
             <Link
-              to={`/formations/${themeId}/${formule.id}`}
+              to={`/parcours/${formationKey}`}
               className={cn(
                 'flex w-full items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold transition-colors duration-300',
                 'bg-teal-400 text-night-950 hover:bg-teal-300',

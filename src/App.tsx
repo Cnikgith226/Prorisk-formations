@@ -1,8 +1,9 @@
-import { Routes, Route } from 'react-router'
+import { Routes, Route, Navigate } from 'react-router'
 import Layout from '@/components/Layout'
 import { AuthProvider } from '@/context/AuthContext'
 import { AccessProvider } from '@/context/AccessContext'
 import AdminRoute from '@/components/admin/AdminRoute'
+import { ProtectedRoute } from '@/components/ProtectedRoute'
 import AdminLayout from '@/pages/admin/AdminLayout'
 import AdminDashboard from '@/pages/admin/AdminDashboard'
 import AdminUsers from '@/pages/admin/AdminUsers'
@@ -54,14 +55,15 @@ export default function App() {
           <Route path="contact" element={<Contact />} />
           <Route path="login" element={<Login />} />
           <Route path="register" element={<Register />} />
-          <Route path="dashboard" element={<Dashboard />} />
-          <Route path="parcours/:formationId" element={<Parcours />} />
-          <Route path="parcours/:formationId/qcm" element={<Qcm />} />
-          <Route path="attestation/:formationId" element={<Attestation />} />
+          <Route path="dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="parcours/:formationId" element={<ProtectedRoute><Parcours /></ProtectedRoute>} />
+          <Route path="parcours/:formationId/qcm" element={<ProtectedRoute><Qcm /></ProtectedRoute>} />
+          <Route path="attestation/:formationId" element={<ProtectedRoute><Attestation /></ProtectedRoute>} />
           <Route path="mentions-legales" element={<MentionsLegales />} />
           <Route path="cgv" element={<Cgv />} />
           <Route path="confidentialite" element={<Confidentialite />} />
           <Route path="pricing" element={<Pricing />} />
+          <Route path="tarifs" element={<Navigate to="/pricing" replace />} />
           <Route path="success" element={<Success />} />
           <Route path="cancel" element={<Cancel />} />
           <Route path="*" element={<Home />} />

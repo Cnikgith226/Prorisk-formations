@@ -1,9 +1,10 @@
-import { useParams, Link } from 'react-router';
+import { useParams, Link, useNavigate } from 'react-router';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Calendar, Eye, Lock, Copy, Linkedin, Twitter, Shield, Check, ExternalLink } from 'lucide-react';
 import { articles, ARTICLE_CATEGORIES, ARTICLE_THEMATICS } from '@/data/articles';
 import { useAccess } from '@/context/AccessContext';
+import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
@@ -15,6 +16,8 @@ const API_BASE = '/api';
 export default function ArticleDetail() {
   const { slug } = useParams<{ slug: string }>();
   const { hasArticleAccess } = useAccess();
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [isCopied, setIsCopied] = useState(false);
   const [viewIncremented, setViewIncremented] = useState(false);
 
@@ -127,6 +130,10 @@ export default function ArticleDetail() {
   };
 
   const handleBuyFormation = async () => {
+    if (!user) {
+      navigate(`/login?redirect=/ressources/${slug}`);
+      return;
+    }
     try {
       const priceId = STRIPE_PRICE_IDS.essentiel;
       if (!priceId) {
@@ -156,6 +163,10 @@ export default function ArticleDetail() {
   };
 
   const handleBuyPass24h = async () => {
+    if (!user) {
+      navigate(`/login?redirect=/ressources/${slug}`);
+      return;
+    }
     try {
       const priceId = STRIPE_PRICE_IDS.pass24h;
       if (!priceId) {
@@ -422,7 +433,7 @@ export default function ArticleDetail() {
               <span className="text-amber-400 font-medium">{getThematicLabel(article.thematic)}</span>
               {' '}pour approfondir vos connaissances et obtenir une attestation reconnue.
             </p>
-            <Link to={`/formations/${article.thematic}`}>
+            <Link to={`/thematiques/${article.thematic}`}>
               <Button className="bg-amber-400 hover:bg-amber-500 text-night-950">
                 Voir les formations {getThematicLabel(article.thematic)}
               </Button>
