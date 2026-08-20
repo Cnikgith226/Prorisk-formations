@@ -389,8 +389,9 @@ export function scheduleScrape(data: {
 }
 
 /** Récupère les logs de scraping */
-export function getScrapeLogs(): Promise<ScrapeLog[]> {
-  return apiFetch('/admin/scrape/logs')
+export async function getScrapeLogs(): Promise<ScrapeLog[]> {
+  const data = await apiFetch<{ logs: ScrapeLog[] }>('/admin/scrape/logs')
+  return data.logs ?? []
 }
 
 /** Rafraîchit les avis Google */
@@ -399,6 +400,7 @@ export function refreshReviews(): Promise<{ success: boolean; message: string; r
 }
 
 /** Récupère les tâches planifiées */
-export function getScheduledTasks(): Promise<ScheduledTask[]> {
-  return apiFetch('/admin/scheduled-tasks')
+export async function getScheduledTasks(): Promise<ScheduledTask[]> {
+  const data = await apiFetch<{ tasks: ScheduledTask[] }>('/admin/scheduled-tasks')
+  return data.tasks ?? []
 }

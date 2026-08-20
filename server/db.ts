@@ -185,7 +185,8 @@ export async function initDB() {
         enabled BOOLEAN DEFAULT FALSE,
         last_run TIMESTAMP NULL,
         next_run TIMESTAMP NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       )
     `)
 
@@ -203,6 +204,21 @@ export async function initDB() {
     `)
 
     console.log('[db] Tables initialized')
+
+    // Migration: ajouter updated_at à scheduled_tasks si elle n'existe pas
+    try {
+      const cols = await query<{ COLUMN_NAME: string }>(
+        "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'scheduled_tasks' AND COLUMN_NAME = 'updated_at'"
+      )
+      if (cols.length === 0) {
+        await pool.execute(
+          'ALTER TABLE scheduled_tasks ADD COLUMN updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP'
+        )
+        console.log('[db] Migration: added updated_at to scheduled_tasks')
+      }
+    } catch (migErr) {
+      console.warn('[db] scheduled_tasks migration skipped:', migErr)
+    }
 
     // Créer le compte admin par défaut s'il n'existe pas
     await createDefaultAdmin()
