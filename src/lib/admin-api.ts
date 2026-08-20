@@ -343,3 +343,61 @@ export function getPublicArticles(params?: {
 export function getPublicArticle(slug: string): Promise<PublicArticleDetail> {
   return apiFetch(`/articles/${slug}`)
 }
+
+// ---------------------------------------------------------------------------
+// Système (suite)
+// ---------------------------------------------------------------------------
+
+export interface ScrapeLog {
+  id: string
+  task_type: string
+  status: 'running' | 'success' | 'error'
+  items_count: number | null
+  error: string | null
+  started_at: string
+  completed_at: string | null
+}
+
+export interface ScheduledTask {
+  id: string
+  task_type: string
+  frequency: 'daily' | 'weekly' | 'disabled'
+  enabled: boolean
+  config: Record<string, unknown> | null
+  next_run: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Lance le scraping manuellement */
+export function runScrape(): Promise<{ success: boolean; log_id: string }> {
+  return apiFetch('/admin/scrape/run', { method: 'POST' })
+}
+
+/** Planifie une tâche de scraping */
+export function scheduleScrape(data: {
+  task_type: string
+  frequency: 'daily' | 'weekly' | 'disabled'
+  enabled: boolean
+  config?: Record<string, unknown>
+}): Promise<ScheduledTask> {
+  return apiFetch('/admin/scrape/schedule', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  })
+}
+
+/** Récupère les logs de scraping */
+export function getScrapeLogs(): Promise<ScrapeLog[]> {
+  return apiFetch('/admin/scrape/logs')
+}
+
+/** Rafraîchit les avis Google */
+export function refreshReviews(): Promise<{ success: boolean; message: string; reviews_count: number }> {
+  return apiFetch('/admin/refresh-reviews', { method: 'POST' })
+}
+
+/** Récupère les tâches planifiées */
+export function getScheduledTasks(): Promise<ScheduledTask[]> {
+  return apiFetch('/admin/scheduled-tasks')
+}

@@ -718,6 +718,20 @@ adminRouter.post('/refresh-reviews', async (_req: AuthRequest, res: Response) =>
   }
 })
 
+// GET /api/admin/scheduled-tasks — Liste des tâches planifiées
+adminRouter.get('/scheduled-tasks', async (_req: AuthRequest, res: Response) => {
+  try {
+    const tasks = await query<any>(
+      'SELECT id, task_type, frequency, enabled, config, next_run, created_at, updated_at FROM scheduled_tasks ORDER BY task_type'
+    )
+    res.json({ tasks })
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Erreur serveur'
+    console.error('[admin] scheduled tasks error:', message)
+    res.status(500).json({ error: 'Erreur serveur' })
+  }
+})
+
 // GET /api/admin/status — Statut des APIs
 adminRouter.get('/status', async (_req: AuthRequest, res: Response) => {
   const startTime = Date.now()
