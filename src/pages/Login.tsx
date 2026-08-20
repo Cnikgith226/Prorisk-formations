@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { motion } from 'framer-motion'
 import { Eye, EyeOff, Check, Loader2 } from 'lucide-react'
 import AuthShell, { fieldContainerVariants, fieldItemVariants } from '@/pages/auth/AuthShell'
@@ -16,7 +16,9 @@ type Status = 'idle' | 'loading' | 'success'
 
 export default function Login() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { login } = useAuth()
+  const redirectPath = searchParams.get('redirect') || '/dashboard'
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -45,7 +47,7 @@ export default function Login() {
     try {
       const user = await login(email, password)
       setStatus('success')
-      const target = user?.role === 'admin' ? '/admin' : '/dashboard'
+      const target = user?.role === 'admin' ? '/admin' : redirectPath
       window.setTimeout(() => navigate(target), 800)
     } catch (err: unknown) {
       setStatus('idle')

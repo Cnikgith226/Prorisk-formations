@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { motion } from 'framer-motion'
 import { Eye, EyeOff, Check, Loader2 } from 'lucide-react'
 import { AnimatePresence } from 'framer-motion'
@@ -40,6 +40,8 @@ const STRENGTH_COLORS = ['bg-night-700', 'bg-signal-red', 'bg-amber-400', 'bg-am
 
 export default function Register() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const redirectPath = searchParams.get('redirect') || '/dashboard'
   const { register } = useAuth()
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
@@ -78,7 +80,7 @@ export default function Register() {
     const ok = await register({ email, password, first_name: firstName, last_name: lastName })
     if (ok) {
       setStatus('success')
-      window.setTimeout(() => navigate('/dashboard'), 800)
+      window.setTimeout(() => navigate(redirectPath), 800)
     } else {
       setStatus('idle')
       setApiError('Cet email est déjà utilisé. Essayez de vous connecter.')

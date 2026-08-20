@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Menu, X, ArrowRight } from 'lucide-react'
+import { Menu, X, ArrowRight, LogIn } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/context/AuthContext'
 
 const NAV_LINKS = [
   { to: '/', label: 'Accueil' },
@@ -19,6 +20,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [open, setOpen] = useState(false)
   const location = useLocation()
+  const { user } = useAuth()
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40)
@@ -96,7 +98,7 @@ export default function Navbar() {
           {/* Desktop actions */}
           <div className="hidden items-center gap-3 lg:flex">
             <Link
-              to="/login"
+              to={`/login?redirect=${encodeURIComponent(location.pathname)}`}
               className="rounded-xl border border-night-700 px-5 py-2.5 text-sm font-medium text-ivory-50 transition-colors hover:border-amber-400"
             >
               Se connecter
@@ -109,16 +111,38 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* Mobile burger */}
-          <button
-            type="button"
-            onClick={() => setOpen((v) => !v)}
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-night-700 text-ivory-50 lg:hidden"
-            aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'}
-            aria-expanded={open}
-          >
-            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+          {/* Mobile login button + burger */}
+          <div className="flex items-center gap-2 lg:hidden">
+            {!user ? (
+              <Link
+                to={`/login?redirect=${encodeURIComponent(location.pathname)}`}
+                className="flex h-11 items-center gap-2 rounded-xl border border-night-700 px-4 text-sm font-medium text-ivory-50 transition-colors hover:border-amber-400"
+                aria-label="Se connecter"
+              >
+                <LogIn className="h-4 w-4" />
+                <span className="hidden sm:inline">Connexion</span>
+              </Link>
+            ) : (
+              <Link
+                to="/dashboard"
+                className="flex h-11 items-center gap-2 rounded-xl border border-night-700 px-4 text-sm font-medium text-ivory-50 transition-colors hover:border-amber-400"
+                aria-label="Mon compte"
+              >
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-night-950">
+                  {user.email?.charAt(0).toUpperCase() || 'U'}
+                </span>
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-night-700 text-ivory-50"
+              aria-label={open ? 'Fermer le menu' : 'Ouvrir le menu'}
+              aria-expanded={open}
+            >
+              {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -172,12 +196,22 @@ export default function Navbar() {
               >
                 Découvrir nos formations <ArrowRight className="h-4 w-4" />
               </Link>
-              <Link
-                to="/login"
-                className="flex items-center justify-center rounded-xl border border-night-700 px-6 py-4 font-medium text-ivory-50"
-              >
-                Se connecter
-              </Link>
+              {!user ? (
+                <Link
+                  to={`/login?redirect=${encodeURIComponent(location.pathname)}`}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-night-700 px-6 py-4 font-medium text-ivory-50"
+                >
+                  <LogIn className="h-4 w-4" />
+                  Se connecter
+                </Link>
+              ) : (
+                <Link
+                  to="/dashboard"
+                  className="flex items-center justify-center gap-2 rounded-xl border border-night-700 px-6 py-4 font-medium text-ivory-50"
+                >
+                  Mon tableau de bord
+                </Link>
+              )}
             </motion.div>
           </motion.div>
         )}

@@ -213,9 +213,13 @@ export default function ArticleDetail() {
         return;
       }
 
+      const token = localStorage.getItem('prorisk_token');
       const response = await fetch(`${API_BASE}/create-checkout-session`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           priceId,
           mode: 'payment',
@@ -246,9 +250,13 @@ export default function ArticleDetail() {
         return;
       }
 
+      const token = localStorage.getItem('prorisk_token');
       const response = await fetch(`${API_BASE}/create-checkout-session`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           priceId,
           mode: 'payment',
