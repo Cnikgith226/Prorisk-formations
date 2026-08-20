@@ -42,6 +42,7 @@ export async function initDB() {
         last_name VARCHAR(100),
         stripe_customer_id VARCHAR(255),
         role VARCHAR(20) DEFAULT 'user',
+        expires_at TIMESTAMP NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
       )

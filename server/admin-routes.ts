@@ -107,9 +107,9 @@ adminRouter.get('/users', async (req: AuthRequest, res: Response) => {
       totalPages: Math.ceil(total / limit),
     })
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Erreur serveur'
+    const message = err instanceof Error ? err.message : String(err)
     console.error('[admin] users list error:', message)
-    res.status(500).json({ error: 'Erreur serveur' })
+    res.status(500).json({ error: 'Erreur serveur', details: message })
   }
 })
 
@@ -364,20 +364,33 @@ adminRouter.get('/formations/:key/slides', async (req: AuthRequest, res: Respons
       dbSlideMap[s.slide_index] = s
     }
 
-    // Construire la liste mergée (les slides par défaut sont vides si pas en BDD)
-    const slides = dbSlides.map((s: any) => ({
-      index: s.slide_index,
+    // Si des slides personnalisées existent en BDD, les utiliser
+    if (dbSlides.length > 0) {
+      const slides = dbSlides.map((s: any) => ({
+        index: s.slide_index,
+        title: s.title,
+        content: s.content,
+        image_url: s.image_url,
+        is_custom: true,
+      }))
+      return res.json({ formation_key: key, slides })
+    }
+
+    // Sinon, utiliser les slides par défaut
+    const defaultSlides = DEFAULT_SLIDES[key] || []
+    const slides = defaultSlides.map((s, index) => ({
+      index,
       title: s.title,
       content: s.content,
       image_url: s.image_url,
-      is_custom: true,
+      is_custom: false,
     }))
 
     res.json({ formation_key: key, slides })
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erreur serveur'
     console.error('[admin] formation slides error:', message)
-    res.status(500).json({ error: 'Erreur serveur' })
+    res.status(500).json({ error: 'Erreur serveur', details: message })
   }
 })
 
@@ -921,9 +934,9 @@ publicRouter.get('/articles', async (req: any, res: Response) => {
 
     res.json({ articles: parsed, total, page, totalPages: Math.ceil(total / limit) })
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Erreur serveur'
+    const message = err instanceof Error ? err.message : String(err)
     console.error('[public] articles list error:', message)
-    res.status(500).json({ error: 'Erreur serveur' })
+    res.status(500).json({ error: 'Erreur serveur', details: message })
   }
 })
 
@@ -952,6 +965,70 @@ publicRouter.get('/articles/:slug', async (req: any, res: Response) => {
   }
 })
 
+// Données de slides par défaut pour chaque formation (fallback si BDD vide)
+const DEFAULT_SLIDES: Record<string, Array<{ title: string; content: string; image_url?: string }>> = {
+  'plomb-essentiel': [
+    { title: 'Introduction à la prévention du risque plomb', content: 'Découvrez les bases de la prévention du risque plomb dans le bâtiment.', image_url: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800' },
+    { title: 'Réglementation et obligations', content: 'Comprenez la réglementation en vigueur et vos obligations légales.', image_url: 'https://images.unsplash.com/photo-1589829545856-d10d55e87e67?w=800' },
+    { title: 'Identification des matériaux contenant du plomb', content: 'Apprenez à identifier les matériaux contenant du plomb sur un chantier.', image_url: 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800' },
+  ],
+  'plomb-complet': [
+    { title: 'Formation complète risque plomb', content: 'Formation approfondie sur la prévention du risque plomb.', image_url: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800' },
+    { title: 'Techniques de retrait et confinement', content: 'Maîtrisez les techniques de retrait et de confinement du plomb.', image_url: 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800' },
+    { title: 'Protection individuelle et collective', content: 'Mettez en place les protections individuelles et collectives.', image_url: 'https://images.unsplash.com/photo-1589829545856-d10d55e87e67?w=800' },
+  ],
+  'plomb-premium': [
+    { title: 'Expertise risque plomb avancée', content: 'Devenez expert en prévention du risque plomb.', image_url: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800' },
+    { title: 'Gestion de chantier complexe', content: 'Gérez des chantiers complexes avec risque plomb.', image_url: 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800' },
+    { title: 'Certification et audit', content: 'Préparez-vous à la certification et aux audits.', image_url: 'https://images.unsplash.com/photo-1589829545856-d10d55e87e67?w=800' },
+  ],
+  'amiante-essentiel': [
+    { title: 'Introduction à la prévention du risque amiante', content: 'Découvrez les bases de la prévention du risque amiante.', image_url: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800' },
+    { title: 'Réglementation amiante', content: 'Comprenez la réglementation amiante en vigueur.', image_url: 'https://images.unsplash.com/photo-1589829545856-d10d55e87e67?w=800' },
+    { title: 'Identification des matériaux amiantés', content: 'Apprenez à identifier les matériaux contenant de l\'amiante.', image_url: 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800' },
+  ],
+  'amiante-complet': [
+    { title: 'Formation complète risque amiante', content: 'Formation approfondie sur la prévention du risque amiante.', image_url: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800' },
+    { title: 'Techniques de désamiantage', content: 'Maîtrisez les techniques de désamiantage.', image_url: 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800' },
+    { title: 'Protection et confinement', content: 'Mettez en place les protections et le confinement.', image_url: 'https://images.unsplash.com/photo-1589829545856-d10d55e87e67?w=800' },
+  ],
+  'amiante-premium': [
+    { title: 'Expertise amiante avancée', content: 'Devenez expert en prévention du risque amiante.', image_url: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800' },
+    { title: 'Gestion de chantier amiante', content: 'Gérez des chantiers complexes avec risque amiante.', image_url: 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800' },
+    { title: 'Certification amiante', content: 'Préparez-vous à la certification amiante.', image_url: 'https://images.unsplash.com/photo-1589829545856-d10d55e87e67?w=800' },
+  ],
+  'silice-essentiel': [
+    { title: 'Introduction au risque silice', content: 'Découvrez les bases de la prévention du risque silice.', image_url: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800' },
+    { title: 'Réglementation silice', content: 'Comprenez la réglementation silice en vigueur.', image_url: 'https://images.unsplash.com/photo-1589829545856-d10d55e87e67?w=800' },
+    { title: 'Identification des risques', content: 'Apprenez à identifier les risques liés à la silice.', image_url: 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800' },
+  ],
+  'silice-complet': [
+    { title: 'Formation complète risque silice', content: 'Formation approfondie sur la prévention du risque silice.', image_url: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800' },
+    { title: 'Techniques de prévention', content: 'Maîtrisez les techniques de prévention du risque silice.', image_url: 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800' },
+    { title: 'Protection respiratoire', content: 'Mettez en place les protections respiratoires.', image_url: 'https://images.unsplash.com/photo-1589829545856-d10d55e87e67?w=800' },
+  ],
+  'silice-premium': [
+    { title: 'Expertise silice avancée', content: 'Devenez expert en prévention du risque silice.', image_url: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800' },
+    { title: 'Gestion de chantier silice', content: 'Gérez des chantiers complexes avec risque silice.', image_url: 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800' },
+    { title: 'Certification silice', content: 'Préparez-vous à la certification silice.', image_url: 'https://images.unsplash.com/photo-1589829545856-d10d55e87e67?w=800' },
+  ],
+  'curage-essentiel': [
+    { title: 'Introduction au curage', content: 'Découvrez les bases du curage de bâtiments.', image_url: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800' },
+    { title: 'Sécurité en curage', content: 'Comprenez les règles de sécurité en curage.', image_url: 'https://images.unsplash.com/photo-1589829545856-d10d55e87e67?w=800' },
+    { title: 'Techniques de base', content: 'Apprenez les techniques de base du curage.', image_url: 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800' },
+  ],
+  'curage-complet': [
+    { title: 'Formation complète curage', content: 'Formation approfondie sur le curage de bâtiments.', image_url: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800' },
+    { title: 'Techniques avancées de curage', content: 'Maîtrisez les techniques avancées de curage.', image_url: 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800' },
+    { title: 'Gestion des déchets', content: 'Gérez les déchets de curage correctement.', image_url: 'https://images.unsplash.com/photo-1589829545856-d10d55e87e67?w=800' },
+  ],
+  'curage-premium': [
+    { title: 'Expertise curage avancée', content: 'Devenez expert en curage de bâtiments.', image_url: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800' },
+    { title: 'Gestion de projet curage', content: 'Gérez des projets de curage complexes.', image_url: 'https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=800' },
+    { title: 'Certification curage', content: 'Préparez-vous à la certification curage.', image_url: 'https://images.unsplash.com/photo-1589829545856-d10d55e87e67?w=800' },
+  ],
+}
+
 // GET /api/formations/:key/slides — Slides publiques d'une formation
 publicRouter.get('/formations/:key/slides', async (req: any, res: Response) => {
   try {
@@ -967,19 +1044,33 @@ publicRouter.get('/formations/:key/slides', async (req: any, res: Response) => {
       [key]
     )
 
-    const slides = dbSlides.map((s: any) => ({
-      index: s.slide_index,
+    // Si des slides personnalisées existent en BDD, les utiliser
+    if (dbSlides.length > 0) {
+      const slides = dbSlides.map((s: any) => ({
+        index: s.slide_index,
+        title: s.title,
+        content: s.content,
+        image_url: s.image_url,
+        is_custom: true,
+      }))
+      return res.json({ formation_key: key, formation: formation, slides })
+    }
+
+    // Sinon, utiliser les slides par défaut
+    const defaultSlides = DEFAULT_SLIDES[key] || []
+    const slides = defaultSlides.map((s, index) => ({
+      index,
       title: s.title,
       content: s.content,
       image_url: s.image_url,
-      is_custom: true,
+      is_custom: false,
     }))
 
     res.json({ formation_key: key, formation: formation, slides })
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Erreur serveur'
+    const message = err instanceof Error ? err.message : String(err)
     console.error('[public] formation slides error:', message)
-    res.status(500).json({ error: 'Erreur serveur' })
+    res.status(500).json({ error: 'Erreur serveur', details: message })
   }
 })
 
