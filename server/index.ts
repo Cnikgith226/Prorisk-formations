@@ -23,7 +23,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Stripe webhook needs raw body
 app.post(
-  '/api/webhooks/stripe',
+  '/api/stripe/webhook',
   express.raw({ type: 'application/json' }),
   handleWebhook,
 );

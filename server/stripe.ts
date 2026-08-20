@@ -19,11 +19,12 @@ const origin = process.env.APP_ORIGIN || 'http://localhost:5000';
 export const createCheckoutSession = async (req: AuthRequest, res: Response) => {
   try {
     const stripe = getStripe();
-    const { priceId, mode, formationId, pass24h, articleSlug, thematic, level, duration, price, accessDays, metadata: bodyMetadata } = req.body as {
+    const { priceId, mode, formationId, pass24h, passType, articleSlug, thematic, level, duration, price, accessDays, metadata: bodyMetadata } = req.body as {
       priceId?: string;
       mode?: string;
       formationId?: string;
       pass24h?: boolean;
+      passType?: string;
       articleSlug?: string;
       thematic?: string;
       level?: string;
@@ -52,15 +53,15 @@ export const createCheckoutSession = async (req: AuthRequest, res: Response) => 
 
     // Determine type and item_key based on mode and metadata
     if (sessionMode === 'payment') {
-      // Respect frontend metadata.type for payment mode
-      if (frontendMeta.type === 'formation' || formationId) {
+      // Check for pass24h first (highest priority)
+      if (passType === 'pass24h' || pass24h === true || frontendMeta.type === 'pass24h' || frontendMeta.passType === 'pass24h') {
+        normalizedMeta.type = 'pass24h';
+        normalizedMeta.item_key = 'pass24h';
+      } else if (frontendMeta.type === 'formation' || formationId) {
         normalizedMeta.type = 'formation';
         normalizedMeta.item_key = frontendMeta.formationKey || frontendMeta.formation_key || formationId || '';
         normalizedMeta.formation_key = normalizedMeta.item_key;
         if (formationId) normalizedMeta.formationId = formationId;
-      } else if (frontendMeta.type === 'pass24h' || pass24h || frontendMeta.passType === 'pass24h') {
-        normalizedMeta.type = 'pass24h';
-        normalizedMeta.item_key = 'pass24h';
       } else {
         // Default to formation if no type specified in payment mode
         normalizedMeta.type = 'formation';
