@@ -387,7 +387,7 @@ export function hasCertificate(formationId: string): boolean {
 }
 
 /* ------------------------------------------------------------------ */
-/* API compte démo                                                     */
+/* API formations inscrites                                            */
 /* ------------------------------------------------------------------ */
 
 /** Formation inscrite + progression, pour le tableau de bord. */
@@ -397,8 +397,7 @@ export interface EnrolledFormation {
 }
 
 /**
- * Le compte démo (« Deepseek ») a accès aux 12 formations :
- * retourne chaque formation avec sa progression courante.
+ * Retourne chaque formation avec sa progression courante.
  */
 export function getEnrolledFormations(): EnrolledFormation[] {
   return FORMATIONS.map((formation) => ({

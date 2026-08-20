@@ -1,7 +1,7 @@
 /**
  * learning-live.ts — Colle entre le dashboard et `src/lib/learning.ts`.
  *
- *  - `ensureDemoProgress()` : progression initiale du compte démo
+ *  - `ensureDemoProgress()` : progression initiale par défaut
  *    (1 formation terminée avec attestation, 2 en cours, 9 non commencées),
  *    semée une seule fois via l'API publique de learning.ts.
  *  - `useLearningSnapshot()` : relit les données réelles à chaque montage
@@ -21,7 +21,7 @@ import {
 import type { Certificate, EnrolledFormation } from '@/lib/learning'
 
 /* ------------------------------------------------------------------ */
-/* Graine de démonstration                                             */
+/* Graine de progression initiale                                      */
 /* ------------------------------------------------------------------ */
 
 const SEED_FLAG = 'prorisk.learning.demo-seeded'
@@ -44,7 +44,7 @@ function seedFraction(formationId: string, fraction: number): void {
 }
 
 /**
- * Seme la progression de démonstration si le compte est vierge :
+ * Sème la progression initiale si le compte est vierge :
  *  - Risques Plomb — Essentiel : terminée, QCM validé 16/20 (attestation) ;
  *  - Risques Amiante — Complet : ~45 % ;
  *  - Silice Cristalline — Essentiel : ~20 %.

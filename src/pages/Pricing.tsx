@@ -66,9 +66,13 @@ export default function Pricing() {
     setError(null);
 
     try {
+      const token = localStorage.getItem('prorisk_token');
       const res = await fetch('/api/create-checkout-session', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ priceId, mode: 'subscription' }),
       });
 

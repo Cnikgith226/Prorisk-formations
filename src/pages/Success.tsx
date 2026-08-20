@@ -78,9 +78,13 @@ export default function Success() {
     if (!customerId) return;
 
     try {
+      const token = localStorage.getItem('prorisk_token');
       const res = await fetch('/api/create-portal-session', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ customerId }),
       });
       const data = await res.json();

@@ -31,7 +31,7 @@ import ActivityList from '@/pages/dashboard/ActivityList'
 
 /**
  * Espace apprenant — v2 : connecté à la progression réelle du parcours
- * (localStorage via src/lib/learning.ts). Compte démo « Deepseek » :
+ * (localStorage via src/lib/learning.ts).
  * 12 formations accessibles, attestations réelles, signets conservés vides.
  * Les données sont relues à chaque montage et sur événement storage/focus.
  */
@@ -346,9 +346,6 @@ export default function Dashboard() {
                 {snapshot.enrolled.length} formations disponibles
               </span>
             </div>
-            <p className="label-mono mt-3 text-ivory-500">
-              Compte démo — accès intégral aux 12 formations
-            </p>
 
             {/* Filtres par statut */}
             <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Filtrer les formations">

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { motion } from 'framer-motion'
-import { Eye, EyeOff, Check, Loader2, GraduationCap } from 'lucide-react'
+import { Eye, EyeOff, Check, Loader2 } from 'lucide-react'
 import { AnimatePresence } from 'framer-motion'
 import AuthShell, { fieldContainerVariants, fieldItemVariants } from '@/pages/auth/AuthShell'
 import { cn } from '@/lib/utils'
@@ -285,29 +285,6 @@ export default function Register() {
           </button>
         </motion.div>
       </motion.form>
-
-      {/* Bandeau discret après inscription : accès démo aux 12 formations */}
-      <AnimatePresence>
-        {status === 'success' && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-6 flex items-start gap-3 rounded-xl border border-teal-400/30 bg-teal-400/10 p-3.5"
-            role="status"
-          >
-            <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" />
-            <p className="text-xs leading-relaxed text-ivory-300">
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-teal-400">
-                Compte démo
-              </span>
-              <br />
-              Accès intégral aux 12 formations activé — votre progression est déjà enregistrée.
-            </p>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </AuthShell>
   )
 }

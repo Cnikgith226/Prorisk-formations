@@ -2,17 +2,10 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { motion } from 'framer-motion'
-import { Eye, EyeOff, Check, Loader2, Info, GraduationCap } from 'lucide-react'
-import { AnimatePresence } from 'framer-motion'
+import { Eye, EyeOff, Check, Loader2 } from 'lucide-react'
 import AuthShell, { fieldContainerVariants, fieldItemVariants } from '@/pages/auth/AuthShell'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/context/AuthContext'
-
-// Compte de démo (authentification mock — toute saisie valide redirige vers /dashboard) :
-//   Email        : testeur@exemple.com
-//   Mot de passe : LecompteTesteur2026
-const DEMO_EMAIL = 'testeur@exemple.com'
-const DEMO_PASSWORD = 'LecompteTesteur2026'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -61,12 +54,6 @@ export default function Login() {
     }
   }
 
-  const fillDemo = () => {
-    setEmail(DEMO_EMAIL)
-    setPassword(DEMO_PASSWORD)
-    setErrors({})
-  }
-
   return (
     <AuthShell
       title={
@@ -85,23 +72,6 @@ export default function Login() {
         </>
       }
     >
-      {/* Bandeau compte de démo */}
-      <motion.div variants={fieldItemVariants} initial="hidden" animate="visible" className="mb-6 flex items-start gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3.5">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-        <div className="flex-1 text-xs leading-relaxed text-ivory-300">
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-amber-400">Compte de démo</span>
-          <br />
-          {DEMO_EMAIL} · {DEMO_PASSWORD}
-        </div>
-        <button
-          type="button"
-          onClick={fillDemo}
-          className="shrink-0 rounded-lg border border-amber-400/40 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-amber-400 transition-colors hover:bg-amber-400 hover:text-night-950"
-        >
-          Remplir
-        </button>
-      </motion.div>
-
       <motion.form
         variants={fieldContainerVariants}
         initial="hidden"
@@ -172,7 +142,7 @@ export default function Login() {
           {errors.password && <p className="mt-2 text-xs text-signal-red">{errors.password}</p>}
           {forgotHint && (
             <p className="mt-2 rounded-lg border border-night-700 bg-night-900/60 px-3 py-2 text-xs text-ivory-300">
-              Démo : un lien de réinitialisation serait envoyé à votre adresse email.
+              Un lien de réinitialisation serait envoyé à votre adresse email.
             </p>
           )}
         </motion.div>
@@ -194,29 +164,6 @@ export default function Login() {
           </button>
         </motion.div>
       </motion.form>
-
-      {/* Bandeau discret après connexion : accès démo aux 12 formations */}
-      <AnimatePresence>
-        {status === 'success' && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-6 flex items-start gap-3 rounded-xl border border-teal-400/30 bg-teal-400/10 p-3.5"
-            role="status"
-          >
-            <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-teal-400" />
-            <p className="text-xs leading-relaxed text-ivory-300">
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-teal-400">
-                Compte démo
-              </span>
-              <br />
-              Accès intégral aux 12 formations activé — votre progression est déjà enregistrée.
-            </p>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </AuthShell>
   )
 }

@@ -25,7 +25,7 @@ const SECTIONS: LegalSection[] = [
             <br />
             SIRET : en cours de publication
             <br />
-            Directeur de la publication : Carl NIKIEMA
+            Directeur de la publication : ProRisk Formations
             <br />
             Contact :{' '}
             <LegalLink to="mailto:contact@prorisk-formations.com">
