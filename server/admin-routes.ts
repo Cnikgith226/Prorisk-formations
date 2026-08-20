@@ -91,13 +91,14 @@ adminRouter.get('/users', async (req: AuthRequest, res: Response) => {
     const total = countResult?.total ?? 0
 
     // Récupérer les utilisateurs avec pagination
+    // TiDB requiert des entiers pour LIMIT/OFFSET (pas de paramètres préparés)
     const users = await query<any>(
       `SELECT id, email, first_name, last_name, role, created_at, expires_at,
               CASE WHEN expires_at IS NULL OR expires_at > NOW() THEN true ELSE false END as is_active
        FROM users ${whereClause}
        ORDER BY created_at DESC
-       LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
+       LIMIT ${limit} OFFSET ${offset}`,
+      params
     )
 
     res.json({
@@ -919,12 +920,13 @@ publicRouter.get('/articles', async (req: any, res: Response) => {
     const total = countResult?.total ?? 0
 
     // Ne pas retourner le champ content dans la liste
+    // TiDB requiert des entiers pour LIMIT/OFFSET (pas de paramètres préparés)
     const articles = await query<any>(
       `SELECT id, slug, title, excerpt, image_url, category, tags, is_premium, reading_time, published, created_at, updated_at
        FROM articles ${whereClause}
        ORDER BY created_at DESC
-       LIMIT ? OFFSET ?`,
-      [...params, limit, offset]
+       LIMIT ${limit} OFFSET ${offset}`,
+      params
     )
 
     const parsed = articles.map((a: any) => ({
