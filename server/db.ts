@@ -47,6 +47,19 @@ export async function initDB() {
       )
     `)
 
+    // Migration: ajouter expires_at à users si absent
+    try {
+      const [cols] = await pool.execute(`SHOW COLUMNS FROM users LIKE 'expires_at'`)
+      if ((cols as any[]).length === 0) {
+        await pool.execute(`ALTER TABLE users ADD COLUMN expires_at TIMESTAMP NULL`)
+        console.log('[db] Migration: added expires_at to users')
+      }
+    } catch (e: any) {
+      if (!e.message?.includes("doesn't exist")) {
+        console.warn('[db] Migration users.expires_at warning:', e.message?.substring(0, 100))
+      }
+    }
+
     // Table purchases
     await pool.execute(`
       CREATE TABLE IF NOT EXISTS purchases (

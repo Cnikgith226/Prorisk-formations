@@ -834,6 +834,35 @@ adminRouter.get('/dashboard', async (_req: AuthRequest, res: Response) => {
   }
 })
 
+// GET /api/admin/stats — Alias de /dashboard pour compatibilité
+adminRouter.get('/stats', async (_req: AuthRequest, res: Response) => {
+  try {
+    const totalUsers = await queryOne<{ count: number }>('SELECT COUNT(*) as count FROM users')
+    const totalPurchases = await queryOne<{ count: number }>('SELECT COUNT(*) as count FROM purchases')
+    const totalRevenue = await queryOne<{ total: number }>(
+      "SELECT COALESCE(SUM(amount), 0) as total FROM purchases WHERE status IN ('completed', 'succeeded')"
+    )
+    const newsletterCount = await queryOne<{ count: number }>('SELECT COUNT(*) as count FROM newsletter')
+    const totalArticles = await queryOne<{ count: number }>('SELECT COUNT(*) as count FROM articles')
+    const activeUsers = await queryOne<{ count: number }>(
+      'SELECT COUNT(*) as count FROM users WHERE expires_at IS NULL OR expires_at > NOW()'
+    )
+
+    res.json({
+      total_users: totalUsers?.count ?? 0,
+      total_purchases: totalPurchases?.count ?? 0,
+      total_revenue: totalRevenue?.total ?? 0,
+      newsletter_subscribers: newsletterCount?.count ?? 0,
+      total_articles: totalArticles?.count ?? 0,
+      active_users: activeUsers?.count ?? 0,
+    })
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Erreur serveur'
+    console.error('[admin] stats error:', message)
+    res.status(500).json({ error: 'Erreur serveur' })
+  }
+})
+
 // ---------------------------------------------------------------------------
 // Router public (sans auth admin)
 // ---------------------------------------------------------------------------
