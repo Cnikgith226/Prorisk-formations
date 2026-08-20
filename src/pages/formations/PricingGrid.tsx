@@ -6,13 +6,14 @@ import { cn } from '@/lib/utils'
 import type { Formule, Thematique } from './data'
 import { buildFormules } from './data'
 import { useAccess } from '@/context/AccessContext'
+import { STRIPE_PRICE_IDS } from '@/config/stripe'
 
 const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1]
 
 const FORMULE_PRICE_IDS: Record<string, string> = {
-  essentiel: import.meta.env.VITE_STRIPE_PRICE_ESSENTIEL_ID || '',
-  complet: import.meta.env.VITE_STRIPE_PRICE_COMPLET_ID || '',
-  premium: import.meta.env.VITE_STRIPE_PRICE_PREMIUM_ID || '',
+  essentiel: STRIPE_PRICE_IDS.essentiel,
+  complet: STRIPE_PRICE_IDS.complet,
+  premium: STRIPE_PRICE_IDS.premium,
 }
 
 interface PricingGridProps {

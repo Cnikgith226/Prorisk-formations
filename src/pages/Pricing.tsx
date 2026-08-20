@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check, ArrowRight, Sparkles } from 'lucide-react';
 import { NAV_HEIGHT } from '@/components/Navbar';
+import { STRIPE_PRICE_IDS } from '@/config/stripe';
 
 const PLANS = [
   {
     key: 'monthly',
     name: 'Mensuel',
-    priceId: import.meta.env.VITE_STRIPE_PRICE_MONTHLY_ID || '',
+    priceId: STRIPE_PRICE_IDS.monthly,
     displayPrice: '29\u00a0\u20ac',
     period: '/mois',
     description: 'Accès complet à toutes nos formations, sans engagement.',
@@ -24,7 +25,7 @@ const PLANS = [
   {
     key: 'annual',
     name: 'Annuel',
-    priceId: import.meta.env.VITE_STRIPE_PRICE_ANNUAL_ID || '',
+    priceId: STRIPE_PRICE_IDS.annual,
     displayPrice: '290\u00a0\u20ac',
     period: '/an',
     monthlyEquiv: '24,17\u00a0\u20ac/mois',

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { toast } from 'sonner';
+import { STRIPE_PRICE_IDS } from '@/config/stripe';
 
 const API_BASE = '/api';
 
@@ -127,7 +128,7 @@ export default function ArticleDetail() {
 
   const handleBuyFormation = async () => {
     try {
-      const priceId = import.meta.env.VITE_STRIPE_PRICE_ESSENTIEL_ID as string | undefined;
+      const priceId = STRIPE_PRICE_IDS.essentiel;
       if (!priceId) {
         toast.error('Prix non configuré');
         return;
@@ -156,7 +157,7 @@ export default function ArticleDetail() {
 
   const handleBuyPass24h = async () => {
     try {
-      const priceId = import.meta.env.VITE_STRIPE_PRICE_PASS24H_ID;
+      const priceId = STRIPE_PRICE_IDS.pass24h;
       if (!priceId) {
         toast.error('Prix non configuré');
         return;

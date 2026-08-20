@@ -8,13 +8,14 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { toast } from 'sonner';
+import { STRIPE_PRICE_IDS } from '@/config/stripe';
 
 const API_BASE = '/api';
 
-const priceMap: Record<string, { envKey: string; price: number }> = {
-  essentiel: { envKey: 'VITE_STRIPE_PRICE_ESSENTIEL_ID', price: 39 },
-  complet: { envKey: 'VITE_STRIPE_PRICE_COMPLET_ID', price: 69 },
-  premium: { envKey: 'VITE_STRIPE_PRICE_PREMIUM_ID', price: 99 },
+const priceMap: Record<string, { priceId: string; price: number }> = {
+  essentiel: { priceId: STRIPE_PRICE_IDS.essentiel, price: 39 },
+  complet: { priceId: STRIPE_PRICE_IDS.complet, price: 69 },
+  premium: { priceId: STRIPE_PRICE_IDS.premium, price: 99 },
 };
 
 export default function Thematique() {
@@ -49,7 +50,7 @@ export default function Thematique() {
       return;
     }
 
-    const priceId = import.meta.env[priceInfo.envKey];
+    const priceId = priceInfo.priceId;
     if (!priceId) {
       toast.error('Prix non configuré');
       return;
