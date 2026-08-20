@@ -6,6 +6,7 @@ import { Eye, EyeOff, Check, Loader2, Info, GraduationCap } from 'lucide-react'
 import { AnimatePresence } from 'framer-motion'
 import AuthShell, { fieldContainerVariants, fieldItemVariants } from '@/pages/auth/AuthShell'
 import { cn } from '@/lib/utils'
+import { useAuth } from '@/context/AuthContext'
 
 // Compte de démo (authentification mock — toute saisie valide redirige vers /dashboard) :
 //   Email        : testeur@exemple.com
@@ -22,6 +23,7 @@ type Status = 'idle' | 'loading' | 'success'
 
 export default function Login() {
   const navigate = useNavigate()
+  const { login } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -29,8 +31,9 @@ export default function Login() {
   const [shake, setShake] = useState(0)
   const [status, setStatus] = useState<Status>('idle')
   const [forgotHint, setForgotHint] = useState(false)
+  const [apiError, setApiError] = useState('')
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (status !== 'idle') return
 
@@ -38,18 +41,23 @@ export default function Login() {
     if (!EMAIL_RE.test(email)) nextErrors.email = 'Veuillez saisir une adresse email valide.'
     if (!password) nextErrors.password = 'Veuillez saisir votre mot de passe.'
     setErrors(nextErrors)
+    setApiError('')
 
     if (Object.keys(nextErrors).length > 0) {
       setShake((s) => s + 1)
       return
     }
 
-    // Authentification mock : succès systématique puis redirection.
     setStatus('loading')
-    window.setTimeout(() => {
+    try {
+      await login(email, password)
       setStatus('success')
-      window.setTimeout(() => navigate('/dashboard'), 1600)
-    }, 800)
+      window.setTimeout(() => navigate('/dashboard'), 800)
+    } catch (err: any) {
+      setStatus('idle')
+      setApiError(err.message || 'Email ou mot de passe incorrect.')
+      setShake((s) => s + 1)
+    }
   }
 
   const fillDemo = () => {
@@ -101,6 +109,15 @@ export default function Login() {
         noValidate
         className="flex flex-col gap-5"
       >
+        {apiError && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="rounded-lg border border-signal-red/40 bg-signal-red/10 px-4 py-3 text-sm text-signal-red"
+          >
+            {apiError}
+          </motion.div>
+        )}
         <motion.div variants={fieldItemVariants}>
           <label htmlFor="login-email" className="label-mono mb-2 block text-ivory-300">
             Email *

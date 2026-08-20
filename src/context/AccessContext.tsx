@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
+import { useAuth } from './AuthContext'
 
 type AccessState = {
   subscription: 'monthly' | 'annual' | null
@@ -18,6 +19,7 @@ type AccessContextType = {
   grantPass24h: () => void
   hasActivePass24h: () => boolean
   resetAccess: () => void
+  syncFromApi: () => Promise<void>
 }
 
 const STORAGE_KEY = 'prorisk_access'
@@ -57,10 +59,36 @@ function saveState(state: AccessState) {
 
 export function AccessProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AccessState>(loadState)
+  const { token } = useAuth()
 
   useEffect(() => {
     saveState(state)
   }, [state])
+
+  // Sync access from API when authenticated
+  useEffect(() => {
+    if (token) {
+      fetch('/api/access', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!data) return
+          const formations = data.formations || []
+          const sub = data.subscription?.active ? (data.subscription.plan === 'annual' ? 'annual' as const : 'monthly' as const) : null
+          const pass24h = data.pass24h?.active && data.pass24h?.expires_at
+            ? new Date(data.pass24h.expires_at).getTime()
+            : null
+          setState((prev) => ({
+            ...prev,
+            purchasedFormations: formations.length > 0 ? formations : prev.purchasedFormations,
+            subscription: sub !== null ? sub : prev.subscription,
+            pass24hExpiry: pass24h !== null ? pass24h : prev.pass24hExpiry,
+          }))
+        })
+        .catch(() => {})
+    }
+  }, [token])
 
   const hasSubscription = () => state.subscription !== null
 
@@ -122,6 +150,30 @@ export function AccessProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(STORAGE_KEY)
   }
 
+  const syncFromApi = async () => {
+    if (!token) return
+    try {
+      const res = await fetch('/api/access', {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return
+      const data = await res.json()
+      const formations = data.formations || []
+      const sub = data.subscription?.active ? (data.subscription.plan === 'annual' ? 'annual' as const : 'monthly' as const) : null
+      const pass24h = data.pass24h?.active && data.pass24h?.expires_at
+        ? new Date(data.pass24h.expires_at).getTime()
+        : null
+      setState((prev) => ({
+        ...prev,
+        purchasedFormations: formations.length > 0 ? formations : prev.purchasedFormations,
+        subscription: sub !== null ? sub : prev.subscription,
+        pass24hExpiry: pass24h !== null ? pass24h : prev.pass24hExpiry,
+      }))
+    } catch {
+      // silent
+    }
+  }
+
   return (
     <AccessContext.Provider
       value={{
@@ -135,6 +187,7 @@ export function AccessProvider({ children }: { children: ReactNode }) {
         grantPass24h,
         hasActivePass24h,
         resetAccess,
+        syncFromApi,
       }}
     >
       {children}

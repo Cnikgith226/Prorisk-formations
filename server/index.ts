@@ -10,11 +10,15 @@ import {
   handleWebhook,
 } from './stripe.js';
 import mailRouter from './mail-routes.js';
+import authRouter from './auth-routes.js';
+import accessRouter from './access-routes.js';
+import { initDB } from './db.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+// Stripe webhook needs raw body
 app.post(
   '/api/webhooks/stripe',
   express.raw({ type: 'application/json' }),
@@ -24,6 +28,13 @@ app.post(
 app.use(cors());
 app.use(express.json());
 
+// Auth routes
+app.use('/api/auth', authRouter);
+
+// Access routes
+app.use('/api', accessRouter);
+
+// Stripe routes
 app.post('/api/create-checkout-session', createCheckoutSession);
 app.post('/api/create-portal-session', createPortalSession);
 app.get('/api/subscription', getSubscription);
@@ -37,6 +48,18 @@ app.get('/{*path}', (_req, res) => {
   res.sendFile(path.join(distPath, 'index.html'));
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`[server] running on http://0.0.0.0:${PORT}`);
-});
+// Initialize database and start server
+async function start() {
+  try {
+    await initDB();
+    console.log('[db] initialized');
+  } catch (err: any) {
+    console.error('[db] init error:', err.message);
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`[server] running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+start();

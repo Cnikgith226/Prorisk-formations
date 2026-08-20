@@ -11,7 +11,7 @@ export default function Success() {
   const sessionId = searchParams.get('session_id');
   const formationId = searchParams.get('formation');
   const pass24h = searchParams.get('pass24h') === 'true';
-  const { grantFormationAccess, grantAllAccess, grantPass24h } = useAccess();
+  const { grantFormationAccess, grantAllAccess, grantPass24h, syncFromApi } = useAccess();
   const [info, setInfo] = useState<{
     customerId: string;
     subscription: {
@@ -64,10 +64,12 @@ export default function Success() {
             grantAllAccess();
           }
         }
+        // Sync access from API if authenticated
+        syncFromApi();
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [sessionId, formationId, grantFormationAccess, grantAllAccess]);
+  }, [sessionId, formationId, grantFormationAccess, grantAllAccess, grantPass24h, syncFromApi]);
 
   const handleManageSubscription = async () => {
     const customerId =

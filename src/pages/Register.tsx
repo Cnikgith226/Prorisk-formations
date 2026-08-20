@@ -6,8 +6,7 @@ import { Eye, EyeOff, Check, Loader2, GraduationCap } from 'lucide-react'
 import { AnimatePresence } from 'framer-motion'
 import AuthShell, { fieldContainerVariants, fieldItemVariants } from '@/pages/auth/AuthShell'
 import { cn } from '@/lib/utils'
-
-// Inscription mock : toute saisie valide crée le compte et redirige vers /dashboard.
+import { useAuth } from '@/context/AuthContext'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -41,6 +40,7 @@ const STRENGTH_COLORS = ['bg-night-700', 'bg-signal-red', 'bg-amber-400', 'bg-am
 
 export default function Register() {
   const navigate = useNavigate()
+  const { register } = useAuth()
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [email, setEmail] = useState('')
@@ -51,10 +51,11 @@ export default function Register() {
   const [errors, setErrors] = useState<FieldErrors>({})
   const [shake, setShake] = useState(0)
   const [status, setStatus] = useState<Status>('idle')
+  const [apiError, setApiError] = useState('')
 
   const score = passwordScore(password)
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     if (status !== 'idle') return
 
@@ -66,6 +67,7 @@ export default function Register() {
     if (confirm !== password) nextErrors.confirm = 'Les mots de passe ne correspondent pas.'
     if (!cgu) nextErrors.cgu = 'Vous devez accepter les CGU pour continuer.'
     setErrors(nextErrors)
+    setApiError('')
 
     if (Object.keys(nextErrors).length > 0) {
       setShake((s) => s + 1)
@@ -73,16 +75,14 @@ export default function Register() {
     }
 
     setStatus('loading')
-    window.setTimeout(() => {
+    const ok = await register({ email, password, first_name: firstName, last_name: lastName })
+    if (ok) {
       setStatus('success')
-      // Fire-and-forget welcome email
-      fetch('/api/mail/welcome', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, name: firstName }),
-      }).catch(() => {})
-      window.setTimeout(() => navigate('/dashboard'), 1600)
-    }, 800)
+      window.setTimeout(() => navigate('/dashboard'), 800)
+    } else {
+      setStatus('idle')
+      setApiError('Cet email est déjà utilisé. Essayez de vous connecter.')
+    }
   }
 
   return (
@@ -103,6 +103,20 @@ export default function Register() {
         </>
       }
     >
+      <AnimatePresence>
+        {status === 'idle' && apiError ? (
+          <motion.p
+            key="api-error"
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            className="text-sm text-red-300"
+          >
+            {apiError}
+          </motion.p>
+        ) : null}
+      </AnimatePresence>
+
       <motion.form
         variants={fieldContainerVariants}
         initial="hidden"

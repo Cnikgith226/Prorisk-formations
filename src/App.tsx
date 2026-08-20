@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router'
 import Layout from '@/components/Layout'
+import { AuthProvider } from '@/context/AuthContext'
 import { AccessProvider } from '@/context/AccessContext'
 import Home from '@/pages/Home'
 import Formations from '@/pages/Formations'
@@ -23,8 +24,9 @@ import Cancel from '@/pages/Cancel'
 
 export default function App() {
   return (
-    <AccessProvider>
-      <Routes>
+    <AuthProvider>
+      <AccessProvider>
+        <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="formations" element={<Formations />} />
@@ -48,6 +50,7 @@ export default function App() {
           <Route path="*" element={<Home />} />
         </Route>
       </Routes>
-    </AccessProvider>
+      </AccessProvider>
+    </AuthProvider>
   )
 }

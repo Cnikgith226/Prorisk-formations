@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { motion } from 'framer-motion'
 import { Check, Star, X, ShoppingCart } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Formule, Thematique } from './data'
 import { buildFormules } from './data'
 import { useAccess } from '@/context/AccessContext'
+import { useAuth } from '@/context/AuthContext'
 import { STRIPE_PRICE_IDS } from '@/config/stripe'
 
 const EASE: [number, number, number, number] = [0.16, 1, 0.3, 1]
@@ -35,11 +36,18 @@ function FormuleCard({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { hasFormationAccess } = useAccess()
+  const { user } = useAuth()
+  const navigate = useNavigate()
 
   const formationKey = `${themeId}-${formule.id}`
   const hasAccess = hasFormationAccess(formationKey)
 
   const handlePurchase = async () => {
+    if (!user) {
+      navigate(`/login?redirect=/thematiques/${themeId}`)
+      return
+    }
+
     const priceId = FORMULE_PRICE_IDS[formule.id]
     if (!priceId) {
       setError('Le prix Stripe n\'est pas configuré. Veuillez contacter l\'administrateur.')

@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router';
 import { motion } from 'framer-motion';
 import { Check, ArrowRight, Sparkles } from 'lucide-react';
 import { NAV_HEIGHT } from '@/components/Navbar';
 import { STRIPE_PRICE_IDS } from '@/config/stripe';
+import { useAuth } from '@/context/AuthContext';
 
 const PLANS = [
   {
@@ -44,12 +46,19 @@ const PLANS = [
 ] as const;
 
 export default function Pricing() {
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleSubscribe = async (priceId: string, planKey: string) => {
     if (!priceId) {
       setError('Le prix Stripe n\'est pas configuré. Veuillez contacter l\'administrateur.');
+      return;
+    }
+
+    if (!user) {
+      navigate(`/login?redirect=${encodeURIComponent('/pricing')}`);
       return;
     }
 
