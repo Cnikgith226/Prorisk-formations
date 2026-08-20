@@ -62,19 +62,25 @@ async function start() {
   try {
     await initDB();
     console.log('[db] initialized');
-
-    // Migration des articles depuis le data TS
-    const migrated = await migrateArticles();
-    if (migrated > 0) {
-      console.log(`[migration] ${migrated} article(s) migré(s) vers la BDD`);
-    }
   } catch (err: any) {
     console.error('[db] init error:', err.message);
   }
 
+  // Démarrer le serveur immédiatement pour éviter le timeout FaaS
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`[server] running on http://0.0.0.0:${PORT}`);
   });
+
+  // Migration des articles en arrière-plan (non-bloquant)
+  migrateArticles()
+    .then((migrated) => {
+      if (migrated > 0) {
+        console.log(`[migration] ${migrated} article(s) migré(s) vers la BDD`);
+      }
+    })
+    .catch((err) => {
+      console.error('[migration] error:', err.message);
+    });
 }
 
 start();
