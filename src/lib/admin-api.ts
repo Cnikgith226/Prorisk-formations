@@ -256,9 +256,10 @@ export interface AdminArticle {
   updated_at: string
 }
 
-/** Récupère tous les articles (admin) */
-export function getArticles(): Promise<AdminArticle[]> {
-  return apiFetch('/admin/articles')
+/** Récupère tous les articles (admin) — le backend retourne { articles: [...] } */
+export async function getArticles(): Promise<AdminArticle[]> {
+  const data = await apiFetch<{ articles: AdminArticle[] }>('/admin/articles')
+  return data.articles || []
 }
 
 /** Crée un nouvel article */
