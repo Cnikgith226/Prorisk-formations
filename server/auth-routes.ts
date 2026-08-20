@@ -42,7 +42,7 @@ router.post('/register', async (req: AuthRequest, res: Response) => {
       [email]
     )
 
-    const token = generateToken(user.id, user.email)
+    const token = generateToken(user.id, user.email, user.role)
 
     res.json({
       token,
@@ -81,7 +81,7 @@ router.post('/login', async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ error: 'Identifiants incorrects' })
     }
 
-    const token = generateToken(user.id, user.email)
+    const token = generateToken(user.id, user.email, user.role)
 
     res.json({
       token,
