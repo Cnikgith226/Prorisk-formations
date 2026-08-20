@@ -12,6 +12,7 @@ import {
 import mailRouter from './mail-routes.js';
 import authRouter from './auth-routes.js';
 import accessRouter from './access-routes.js';
+import { adminRouter, publicRouter } from './admin-routes.js';
 import { initDB } from './db.js';
 import { verifyToken } from './middleware/auth.js';
 
@@ -42,6 +43,12 @@ app.get('/api/subscription', getSubscription);
 
 // Mail & newsletter routes
 app.use(mailRouter);
+
+// Routes publiques (articles, formations slides) — sans auth admin
+app.use('/api', publicRouter);
+
+// Routes admin — protégées par requireAdmin
+app.use('/api/admin', adminRouter);
 
 const distPath = path.resolve(__dirname, '../dist');
 app.use(express.static(distPath));
