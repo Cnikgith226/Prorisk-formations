@@ -181,3 +181,57 @@ export interface SystemStatus {
 export function getSystemStatus(): Promise<SystemStatus> {
   return apiFetch('/admin/status')
 }
+
+// ---------------------------------------------------------------------------
+// Formations & Slides
+// ---------------------------------------------------------------------------
+
+export interface AdminFormation {
+  key: string
+  title: string
+  description: string
+  thematique: string
+  niveau: string
+  duree: string
+  prix: number
+  accesJours: number
+  customSlidesCount: number
+}
+
+export interface FormationSlide {
+  index: number
+  title: string
+  content: string
+  image_url: string | null
+  is_custom: boolean
+}
+
+export interface FormationSlidesResponse {
+  formation_key: string
+  slides: FormationSlide[]
+}
+
+/** Liste des 12 formations (4 thématiques × 3 niveaux) */
+export function getFormations(): Promise<{ formations: AdminFormation[] }> {
+  return apiFetch('/admin/formations')
+}
+
+/** Récupère les slides d'une formation (merge BDD + défaut) */
+export function getFormationSlides(key: string): Promise<FormationSlidesResponse> {
+  return apiFetch(`/admin/formations/${key}/slides`)
+}
+
+/** Met à jour une slide spécifique */
+export function updateSlide(key: string, index: number, data: { title?: string; content?: string; image_url?: string }): Promise<FormationSlide> {
+  return apiFetch(`/admin/formations/${key}/slides/${index}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  })
+}
+
+/** Réinitialise toutes les slides d'une formation à leur version par défaut */
+export function resetFormationSlides(key: string): Promise<{ success: boolean; message: string }> {
+  return apiFetch(`/admin/formations/${key}/slides/reset`, {
+    method: 'POST',
+  })
+}
