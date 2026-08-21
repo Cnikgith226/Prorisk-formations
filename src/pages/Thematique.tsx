@@ -75,7 +75,12 @@ export default function Thematique() {
         body: JSON.stringify({
           priceId,
           mode: 'payment',
-          formationId: `${slug}-${levelKey}`
+          metadata: {
+            type: 'formation',
+            formationKey: `${slug}-${levelKey}`,
+            theme: slug,
+            niveau: levelKey
+          }
         })
       });
 

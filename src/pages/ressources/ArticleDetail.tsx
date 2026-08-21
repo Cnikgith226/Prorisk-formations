@@ -223,7 +223,12 @@ export default function ArticleDetail() {
         body: JSON.stringify({
           priceId,
           mode: 'payment',
-          formationId: `${article.thematic || 'plomb'}-essentiel`
+          metadata: {
+            type: 'formation',
+            formationKey: `${article.thematic || 'plomb'}-essentiel`,
+            theme: article.thematic || 'plomb',
+            niveau: 'essentiel'
+          }
         })
       });
 
@@ -260,8 +265,10 @@ export default function ArticleDetail() {
         body: JSON.stringify({
           priceId,
           mode: 'payment',
-          passType: 'pass24h',
-          thematic: article.thematic || 'plomb'
+          metadata: {
+            type: 'pass24h',
+            thematic: article.thematic || 'plomb'
+          }
         })
       });
 

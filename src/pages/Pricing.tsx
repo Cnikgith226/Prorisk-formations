@@ -73,7 +73,13 @@ export default function Pricing() {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ priceId, mode: 'subscription' }),
+        body: JSON.stringify({ 
+          priceId, 
+          metadata: {
+            type: 'subscription',
+            plan: planKey
+          }
+        }),
       });
 
       const data = await res.json();
