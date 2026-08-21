@@ -1,13 +1,14 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router';
 import { motion } from 'framer-motion';
-import { Search, Filter, Calendar, Eye, Lock, ArrowRight } from 'lucide-react';
+import { Search, Filter, Calendar, Eye, Lock, ArrowRight, Check } from 'lucide-react';
 import { articles as fallbackArticles, ARTICLE_CATEGORIES, ARTICLE_THEMATICS, type ArticleCategory, type FormationThematic } from '@/data/articles';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { getPublicArticles, type PublicArticle } from '@/lib/admin-api';
+import { useAccess } from '@/context/AccessContext';
 
 // Type unifié pour afficher les articles (API ou fallback)
 interface DisplayArticle {
@@ -35,6 +36,7 @@ function apiToDisplay(a: PublicArticle): DisplayArticle {
     excerpt: a.excerpt,
     image_url: a.image_url,
     category: a.category || 'reglementation',
+    thematic: a.thematic || '',
     isPremium: a.is_premium,
     isPublished: true,
     publishedAt: a.created_at,
@@ -65,6 +67,7 @@ export default function Ressources() {
   const [selectedCategory, setSelectedCategory] = useState<ArticleCategory | 'all'>('all');
   const [selectedThematic, setSelectedThematic] = useState<FormationThematic | 'all'>('all');
   const [articles, setArticles] = useState<DisplayArticle[]>(() => fallbackArticles.map(tsToDisplay));
+  const { hasArticleAccess } = useAccess();
 
   // Charger les articles depuis l'API au montage
   useEffect(() => {
@@ -236,10 +239,19 @@ export default function Ressources() {
                           {getThematicLabel(article.thematic || 'plomb')}
                         </Badge>
                         {article.isPremium && (
-                          <Badge className="bg-amber-400/10 text-amber-400 border-amber-400/20 text-xs">
-                            <Lock className="w-3 h-3 mr-1" />
-                            Premium
-                          </Badge>
+                          <>
+                            {hasArticleAccess({ thematic: article.thematic || '', isPremium: article.isPremium }) ? (
+                              <Badge className="bg-green-400/10 text-green-400 border-green-400/20 text-xs">
+                                <Check className="w-3 h-3 mr-1" />
+                                Débloqué
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-amber-400/10 text-amber-400 border-amber-400/20 text-xs">
+                                <Lock className="w-3 h-3 mr-1" />
+                                Premium
+                              </Badge>
+                            )}
+                          </>
                         )}
                       </div>
                       <h2 className="text-xl font-display font-semibold text-ivory-50 group-hover:text-amber-400 transition-colors line-clamp-2">

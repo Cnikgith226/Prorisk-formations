@@ -305,6 +305,7 @@ export interface PublicArticle {
   excerpt: string
   image_url: string | null
   category: string | null
+  thematic: string | null
   tags: string[] | null
   is_premium: boolean
   reading_time: number
