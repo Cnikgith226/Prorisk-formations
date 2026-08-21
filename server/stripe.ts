@@ -45,7 +45,9 @@ export const createCheckoutSession = async (req: AuthRequest, res: Response) => 
       return;
     }
 
-    const sessionMode = (mode as 'subscription' | 'payment') || 'subscription';
+    // Auto-detect mode based on priceId (subscription vs payment)
+    const isSubscriptionPrice = priceId === process.env.STRIPE_PRICE_MONTHLY_ID || priceId === process.env.STRIPE_PRICE_ANNUAL_ID;
+    const sessionMode = isSubscriptionPrice ? 'subscription' : (mode as 'subscription' | 'payment') || 'payment';
 
     // Build metadata: merge frontend metadata with user_id, then normalize
     const frontendMeta = bodyMetadata || {};
@@ -82,6 +84,8 @@ export const createCheckoutSession = async (req: AuthRequest, res: Response) => 
     if (price) normalizedMeta.price = price;
     if (accessDays) normalizedMeta.accessDays = accessDays;
     if (articleSlug) normalizedMeta.articleSlug = articleSlug;
+
+    console.log(`[stripe] createCheckoutSession: mode=${sessionMode}, metadata=`, JSON.stringify(normalizedMeta));
 
     let successUrl = `${origin}/success?session_id={CHECKOUT_SESSION_ID}`;
     if (normalizedMeta.type === 'formation') {
@@ -324,6 +328,7 @@ export const handleWebhook = async (req: Request, res: Response) => {
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
         console.log(`[stripe] checkout.session.completed: ${session.id}`);
+        console.log(`[stripe] session.metadata:`, JSON.stringify(session.metadata));
         appendStripeEvent({ type: event.type, sessionId: session.id, customer: session.customer });
 
         const meta = session.metadata || {};
@@ -333,8 +338,10 @@ export const handleWebhook = async (req: Request, res: Response) => {
         const customerEmail = session.customer_details?.email || session.customer_email || '';
         const baseUrl = process.env.APP_BASE_URL || process.env.APP_ORIGIN || 'http://localhost:5000';
 
+        console.log(`[stripe] webhook extracted: userId=${userId}, type=${type}, itemKey=${itemKey}`);
+
         if (!userId || !itemKey) {
-          console.error(`[stripe] webhook missing userId or itemKey: userId=${userId}, itemKey=${itemKey}`);
+          console.error(`[stripe] webhook missing userId or itemKey: userId=${userId}, itemKey=${itemKey}, metadata=${JSON.stringify(meta)}`);
           res.status(500).json({ error: 'Missing userId or itemKey in metadata' });
           return;
         }
