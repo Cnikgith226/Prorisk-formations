@@ -283,85 +283,80 @@ export const getSubscription = async (req: Request, res: Response) => {
 };
 
 export const handleWebhook = async (req: Request, res: Response) => {
-  const sig = req.headers['stripe-signature'] as string;
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  const rawBody = req.body;
+  let event: Stripe.Event;
 
-  console.log(`[stripe] webhook received: type=${req.headers['stripe-event-type'] || 'unknown'}`);
-
-  // Parse the raw body (express.raw returns a Buffer)
-  let rawBody: string;
-  if (Buffer.isBuffer(req.body)) {
-    rawBody = req.body.toString('utf8');
-  } else if (typeof req.body === 'string') {
-    rawBody = req.body;
-  } else {
-    rawBody = JSON.stringify(req.body);
+  try {
+    if (Buffer.isBuffer(rawBody)) {
+      event = JSON.parse(rawBody.toString('utf8'));
+    } else if (typeof rawBody === 'string') {
+      event = JSON.parse(rawBody);
+    } else {
+      event = rawBody;
+    }
+  } catch (parseErr) {
+    console.error('Webhook body parse error:', parseErr);
+    return res.status(400).json({ error: 'Invalid JSON body' });
   }
 
-  // If no webhook secret, skip verification (dev mode)
-  let event: Stripe.Event;
-  if (webhookSecret) {
+  const sig = req.headers['stripe-signature'];
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+  if (webhookSecret && sig) {
     try {
-      const stripe = getStripe();
-      event = stripe.webhooks.constructEvent(rawBody, sig, webhookSecret);
-      console.log(`[stripe] webhook signature verified: ${event.type}`);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Unknown error';
-      console.error('[stripe] Webhook signature verification failed:', message);
-      res.status(400).json({ error: `Webhook Error: ${message}` });
-      return;
+      event = getStripe().webhooks.constructEvent(
+        Buffer.isBuffer(rawBody) ? rawBody : Buffer.from(JSON.stringify(rawBody)),
+        sig,
+        webhookSecret
+      );
+    } catch (err) {
+      console.error('Webhook signature verification failed:', err.message);
+      return res.status(400).json({ error: 'Webhook signature verification failed' });
     }
-  } else {
-    try {
-      event = JSON.parse(rawBody) as Stripe.Event;
-      console.log(`[stripe] webhook (dev mode, no signature check): ${event.type}`);
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Unknown error';
-      console.error('[stripe] Failed to parse webhook body:', message);
-      res.status(400).json({ error: `Parse Error: ${message}` });
-      return;
-    }
+  }
+
+  const session = event.data.object as Stripe.Checkout.Session;
+  const metadata = session.metadata || {};
+
+  // Extract userId - from metadata first, fallback to client_reference_id
+  const userId = metadata.userId || metadata.user_id || session.client_reference_id;
+  const itemKey = metadata.itemKey || metadata.item_key || metadata.formation_key || metadata.formationId || '';
+  const purchaseType = metadata.type as 'formation' | 'subscription' | 'pass24h' | undefined;
+
+  console.log('Webhook received:', { type: event.type, userId, itemKey, purchaseType, metadata });
+
+  if (!userId || !itemKey) {
+    return res.status(400).json({ 
+      error: 'Missing userId or itemKey in metadata',
+      receivedMetadata: metadata,
+      receivedClientRef: session.client_reference_id
+    });
   }
 
   try {
     switch (event.type) {
       case 'checkout.session.completed': {
-        const session = event.data.object as Stripe.Checkout.Session;
-        console.log(`[stripe] checkout.session.completed: ${session.id}`);
-        console.log(`[stripe] session.metadata:`, JSON.stringify(session.metadata));
         appendStripeEvent({ type: event.type, sessionId: session.id, customer: session.customer });
 
-        const meta = session.metadata || {};
-        const userId = meta.user_id;
-        const type = meta.type as 'formation' | 'subscription' | 'pass24h' | undefined;
-        const itemKey = meta.item_key || meta.formation_key || meta.formationId || '';
         const customerEmail = session.customer_details?.email || session.customer_email || '';
         const baseUrl = process.env.APP_BASE_URL || process.env.APP_ORIGIN || 'http://localhost:5000';
-
-        console.log(`[stripe] webhook extracted: userId=${userId}, type=${type}, itemKey=${itemKey}`);
-
-        if (!userId || !itemKey) {
-          console.error(`[stripe] webhook missing userId or itemKey: userId=${userId}, itemKey=${itemKey}, metadata=${JSON.stringify(meta)}`);
-          res.status(500).json({ error: 'Missing userId or itemKey in metadata' });
-          return;
-        }
 
         // Calculate expires_at based on type and level
         let expiresAt: Date | null = null;
         const now = new Date();
-        if (type === 'subscription') {
-          const isAnnual = meta.priceId === process.env.STRIPE_PRICE_ANNUAL_ID || itemKey.includes('annual');
+        if (purchaseType === 'subscription') {
+          const isAnnual = metadata.priceId === process.env.STRIPE_PRICE_ANNUAL_ID || itemKey.includes('annual');
           expiresAt = new Date(now);
           if (isAnnual) {
             expiresAt.setFullYear(expiresAt.getFullYear() + 1);
           } else {
             expiresAt.setMonth(expiresAt.getMonth() + 1);
           }
-        } else if (type === 'pass24h') {
+        } else if (purchaseType === 'pass24h') {
           expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-        } else if (type === 'formation') {
+        } else if (purchaseType === 'formation') {
           // Duration based on level
-          const level = meta.level || meta.niveau || 'essentiel';
+          const level = metadata.level || metadata.niveau || 'essentiel';
           let days = 10;
           if (level === 'complet') days = 20;
           else if (level === 'premium') days = 30;
@@ -386,18 +381,18 @@ export const handleWebhook = async (req: Request, res: Response) => {
              WHERE id = ?`,
             [expiresAt, amount, stripeSubscriptionId, purchaseId]
           );
-          console.log(`[stripe] purchase updated: id=${purchaseId}, user=${userId}, type=${type}, item=${itemKey}`);
+          console.log(`[stripe] purchase updated: id=${purchaseId}, user=${userId}, type=${purchaseType}, item=${itemKey}`);
         } else {
           await query(
             `INSERT INTO purchases (id, user_id, type, item_key, stripe_session_id, stripe_subscription_id, amount, status, completed_at, expires_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, 'completed', NOW(), ?)`,
-            [purchaseId, userId, type || 'formation', itemKey, session.id, stripeSubscriptionId, amount, expiresAt]
+            [purchaseId, userId, purchaseType || 'formation', itemKey, session.id, stripeSubscriptionId, amount, expiresAt]
           );
-          console.log(`[stripe] purchase recorded: id=${purchaseId}, user=${userId}, type=${type}, item=${itemKey}`);
+          console.log(`[stripe] purchase recorded: id=${purchaseId}, user=${userId}, type=${purchaseType}, item=${itemKey}`);
         }
 
         // For subscriptions, update users.expires_at with the MAX of existing and new
-        if (type === 'subscription' && expiresAt) {
+        if (purchaseType === 'subscription' && expiresAt) {
           await query(
             'UPDATE users SET expires_at = GREATEST(COALESCE(expires_at, ?), ?) WHERE id = ?',
             [expiresAt, expiresAt, userId]
@@ -414,13 +409,13 @@ export const handleWebhook = async (req: Request, res: Response) => {
 
         // Send emails
         if (session.mode === 'payment' && customerEmail) {
-          const formationName = meta.formationId || meta.item_key || 'Formation ProRisk';
+          const formationName = metadata.formationId || metadata.item_key || 'Formation ProRisk';
           sendMail(customerEmail, purchaseFormationSubject(formationName), purchaseFormationHtml({
             formationName,
-            thematic: meta.thematic || '',
-            level: meta.level || '',
-            duration: meta.duration || '',
-            price: meta.price || '',
+            thematic: metadata.thematic || '',
+            level: metadata.level || '',
+            duration: metadata.duration || '',
+            price: metadata.price || '',
             startDate: now.toLocaleDateString('fr-FR'),
             endDate: expiresAt ? expiresAt.toLocaleDateString('fr-FR') : '',
             formationUrl: `${baseUrl}/formations`,
@@ -428,7 +423,7 @@ export const handleWebhook = async (req: Request, res: Response) => {
         }
 
         if (session.mode === 'subscription' && customerEmail) {
-          const isAnnual = itemKey.includes('annual') || meta.priceId === process.env.STRIPE_PRICE_ANNUAL_ID;
+          const isAnnual = itemKey.includes('annual') || metadata.priceId === process.env.STRIPE_PRICE_ANNUAL_ID;
           const plan = isAnnual ? 'Annuel 290€/an' : 'Mensuel 29€/mois';
           const amountStr = isAnnual ? '290 €' : '29 €';
           sendMail(customerEmail, subscriptionSubject, subscriptionHtml({
@@ -443,7 +438,7 @@ export const handleWebhook = async (req: Request, res: Response) => {
         res.json({
           received: true,
           processed: true,
-          type,
+          type: purchaseType,
           user_id: userId,
           item_key: itemKey,
           purchase_id: purchaseId,
